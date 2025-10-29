@@ -24,15 +24,18 @@ public class EditMemoActivity extends AppCompatActivity {
 	public static final String EXTRA_MODE = "mode";
 	public static final String EXTRA_POSITION = "position";
 	public static final String EXTRA_TEXT = "text";
+    public static final String EXTRA_TITLE = "title";
     public static final String EXTRA_MEMO_KEY = "memo_key";
 
 	public static final int MODE_CREATE = 0;
 	public static final int MODE_EDIT = 1;
 
 	public static final String RESULT_TEXT = "result_text";
+	public static final String RESULT_TITLE = "result_title";
 	public static final String RESULT_POSITION = "result_position";
 
     private EditText etContent;
+    private EditText etTitle;
     private TextView tvCount;
     private TextView actionLeft;
     private TextView actionRight;
@@ -40,6 +43,7 @@ public class EditMemoActivity extends AppCompatActivity {
 	private int position = -1;
 	private String memoKey = "new";
 	private String initialText = "";
+	private String initialTitle = "";
 	private boolean hasChanges = false;
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	private final Runnable autosaveRunnable = this::autosaveDraft;
@@ -57,7 +61,8 @@ public class EditMemoActivity extends AppCompatActivity {
 			return insets;
 		});
 
-        etContent = findViewById(R.id.etMemoContent);
+		etContent = findViewById(R.id.etMemoContent);
+		etTitle = findViewById(R.id.etMemoTitle);
         tvCount = findViewById(R.id.tvCenter);
         actionLeft = findViewById(R.id.actionLeft);
         actionRight = findViewById(R.id.actionRight);
@@ -66,28 +71,43 @@ public class EditMemoActivity extends AppCompatActivity {
 		mode = intent.getIntExtra(EXTRA_MODE, MODE_CREATE);
 		position = intent.getIntExtra(EXTRA_POSITION, -1);
 		String text = intent.getStringExtra(EXTRA_TEXT);
+		String title = intent.getStringExtra(EXTRA_TITLE);
 		memoKey = intent.getStringExtra(EXTRA_MEMO_KEY);
 		if (TextUtils.isEmpty(memoKey)) memoKey = "new";
 
-		String draft = loadDraft();
-		if (!TextUtils.isEmpty(draft)) {
-			initialText = draft;
-		} else if (!TextUtils.isEmpty(text)) {
+		String[] draft = loadDraft();
+		if (!TextUtils.isEmpty(draft[0]) || !TextUtils.isEmpty(draft[1])) {
+			initialTitle = draft[0];
+			initialText = draft[1];
+		} else if (!TextUtils.isEmpty(text) || !TextUtils.isEmpty(title)) {
+			initialTitle = title != null ? title : "";
 			initialText = text;
 		} else {
+			initialTitle = "";
 			initialText = "";
 		}
+		etTitle.setText(initialTitle);
 		etContent.setText(initialText);
 		etContent.setSelection(etContent.getText().length());
 		updateCount();
 
-        etContent.addTextChangedListener(new android.text.TextWatcher() {
+		etContent.addTextChangedListener(new android.text.TextWatcher() {
 			@Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
 			@Override public void onTextChanged(CharSequence s, int start, int before, int count) {
 				updateCount();
-				hasChanges = !TextUtils.equals(initialText, s);
+				hasChanges = !TextUtils.equals(initialText, s) || titleChanged();
 				scheduleAutosave();
                 updateLeftActionSymbol();
+			}
+			@Override public void afterTextChanged(android.text.Editable s) {}
+		});
+
+		etTitle.addTextChangedListener(new android.text.TextWatcher() {
+			@Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+			@Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+				hasChanges = titleChanged() || !TextUtils.equals(initialText, etContent.getText());
+				scheduleAutosave();
+				updateLeftActionSymbol();
 			}
 			@Override public void afterTextChanged(android.text.Editable s) {}
 		});
@@ -107,12 +127,15 @@ public class EditMemoActivity extends AppCompatActivity {
 
 	private void onSave() {
 		String content = etContent.getText() != null ? etContent.getText().toString().trim() : "";
+		String editedTitle = etTitle.getText() != null ? etTitle.getText().toString().trim() : "";
 		if (content.isEmpty()) {
 			Toast.makeText(this, R.string.input_hint, Toast.LENGTH_SHORT).show();
 			return;
 		}
+		String finalTitle = editedTitle.isEmpty() ? deriveTitle(content) : editedTitle;
 		Intent data = new Intent();
 		data.putExtra(RESULT_TEXT, content);
+		data.putExtra(RESULT_TITLE, finalTitle);
 		data.putExtra(RESULT_POSITION, position);
 		setResult(RESULT_OK, data);
 		clearDraft();
@@ -155,21 +178,41 @@ public class EditMemoActivity extends AppCompatActivity {
 	private void autosaveDraft() {
 		SharedPreferences sp = getSharedPreferences(DRAFT_SP, MODE_PRIVATE);
 		String content = etContent.getText() != null ? etContent.getText().toString() : "";
-		sp.edit().putString(buildDraftKey(), content).apply();
+		String title = etTitle.getText() != null ? etTitle.getText().toString() : "";
+		sp.edit()
+			.putString(buildDraftKey("title"), title)
+			.putString(buildDraftKey("body"), content)
+			.apply();
 	}
 
-	private String loadDraft() {
+	private String[] loadDraft() {
 		SharedPreferences sp = getSharedPreferences(DRAFT_SP, MODE_PRIVATE);
-		return sp.getString(buildDraftKey(), "");
+		String t = sp.getString(buildDraftKey("title"), "");
+		String b = sp.getString(buildDraftKey("body"), "");
+		return new String[]{ t, b };
 	}
 
 	private void clearDraft() {
 		SharedPreferences sp = getSharedPreferences(DRAFT_SP, MODE_PRIVATE);
-		sp.edit().remove(buildDraftKey()).apply();
+		sp.edit().remove(buildDraftKey("title")).remove(buildDraftKey("body")).apply();
 	}
 
-	private String buildDraftKey() {
-		return (mode == MODE_EDIT ? "edit_" : "create_") + memoKey;
+	private String buildDraftKey(String part) {
+		return ((mode == MODE_EDIT) ? "edit_" : "create_") + memoKey + "_" + part;
+	}
+
+	private boolean titleChanged() {
+		CharSequence now = etTitle.getText();
+		return !TextUtils.equals(initialTitle, now);
+	}
+
+	private static String deriveTitle(String body) {
+		String src = body != null ? body.trim() : "";
+		if (src.isEmpty()) return "";
+		int nl = src.indexOf('\n');
+		String firstLine = nl >= 0 ? src.substring(0, nl).trim() : src;
+		if (firstLine.length() <= 20) return firstLine;
+		return firstLine.substring(0, 20);
 	}
 
     private void updateLeftActionSymbol() {

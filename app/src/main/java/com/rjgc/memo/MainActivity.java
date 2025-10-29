@@ -91,11 +91,26 @@ public class MainActivity extends AppCompatActivity {
 				if (view == null) {
 					view = LayoutInflater.from(getContext()).inflate(R.layout.item_memo, parent, false);
 				}
-                TextView tv = view.findViewById(R.id.tvMemoText);
+                TextView tvTitle = view.findViewById(R.id.tvTitle);
+                TextView tvSummary = view.findViewById(R.id.tvSummary);
                 Memo item = getItem(position);
                 if (item != null) {
+                    String content = item.text != null ? item.text : "";
+                    String computedTitle;
+                    String summary;
+                    if (item.title != null && item.title.trim().length() > 0) {
+                        computedTitle = item.title.trim();
+                        summary = content.trim();
+                    } else {
+                        int nl = content.indexOf('\n');
+                        String first = nl >= 0 ? content.substring(0, nl) : content;
+                        String rest = nl >= 0 ? content.substring(nl + 1) : "";
+                        computedTitle = first.trim();
+                        summary = rest.trim();
+                    }
                     String prefix = item.pinned ? "\uD83D\uDCCC " : ""; // 📌
-                    tv.setText(prefix + item.text);
+                    if (tvTitle != null) tvTitle.setText(prefix + computedTitle);
+                    if (tvSummary != null) tvSummary.setText(summary);
                     MaterialCardView card = view.findViewById(R.id.card);
                     if (card != null) {
                         int primary = MaterialColors.getColor(card, com.google.android.material.R.attr.colorPrimary);
@@ -137,6 +152,7 @@ public class MainActivity extends AppCompatActivity {
         intent.putExtra(EditMemoActivity.EXTRA_MODE, EditMemoActivity.MODE_EDIT);
         intent.putExtra(EditMemoActivity.EXTRA_POSITION, position);
         intent.putExtra(EditMemoActivity.EXTRA_TEXT, target.text);
+        intent.putExtra(EditMemoActivity.EXTRA_TITLE, target.title);
         intent.putExtra(EditMemoActivity.EXTRA_MEMO_KEY, String.valueOf(target.createdAt));
         editLauncher.launch(intent);
     }
@@ -146,15 +162,17 @@ public class MainActivity extends AppCompatActivity {
             if (result.getResultCode() == RESULT_OK && result.getData() != null) {
                 Intent data = result.getData();
                 String text = data.getStringExtra(EditMemoActivity.RESULT_TEXT);
+                String title = data.getStringExtra(EditMemoActivity.RESULT_TITLE);
                 int position = data.getIntExtra(EditMemoActivity.RESULT_POSITION, -1);
                 if (text != null) {
                     if (position >= 0 && position < visibleMemos.size()) {
                         // 编辑：更新实际对象
                         Memo target = visibleMemos.get(position);
                         target.text = text;
+                        target.title = title != null ? title : deriveTitle(text);
                     } else {
                         // 新建
-                        allMemos.add(Memo.create(text));
+                        allMemos.add(Memo.create(title, text));
                     }
                     saveMemos();
                     refreshVisible();
@@ -237,7 +255,13 @@ public class MainActivity extends AppCompatActivity {
         String q = etSearch.getText() != null ? etSearch.getText().toString().trim().toLowerCase() : "";
         visibleMemos.clear();
         for (Memo m : allMemos) {
-            if (q.isEmpty() || (m.text != null && m.text.toLowerCase().contains(q))) {
+            boolean match = q.isEmpty();
+            if (!match) {
+                String title = m.title != null ? m.title.toLowerCase() : "";
+                String body = m.text != null ? m.text.toLowerCase() : "";
+                match = title.contains(q) || body.contains(q);
+            }
+            if (match) {
                 visibleMemos.add(m);
             }
         }
@@ -250,13 +274,19 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private static class Memo {
+        String title;
         String text;
         boolean pinned;
         long createdAt;
 
         static Memo create(String text) {
+            return create(null, text);
+        }
+
+        static Memo create(String title, String text) {
             Memo m = new Memo();
-            m.text = text;
+            m.text = text != null ? text : "";
+            m.title = (title != null && title.trim().length() > 0) ? title.trim() : deriveTitle(m.text);
             m.pinned = false;
             m.createdAt = System.currentTimeMillis();
             return m;
@@ -265,6 +295,10 @@ public class MainActivity extends AppCompatActivity {
         static Memo fromJson(JSONObject obj) {
             Memo m = new Memo();
             m.text = obj.optString("text", "");
+            m.title = obj.optString("title", null);
+            if (m.title == null || m.title.trim().isEmpty()) {
+                m.title = deriveTitle(m.text);
+            }
             m.pinned = obj.optBoolean("pinned", false);
             m.createdAt = obj.optLong("createdAt", System.currentTimeMillis());
             return m;
@@ -274,10 +308,20 @@ public class MainActivity extends AppCompatActivity {
             JSONObject o = new JSONObject();
             try {
                 o.put("text", text);
+                o.put("title", title != null ? title : deriveTitle(text));
                 o.put("pinned", pinned);
                 o.put("createdAt", createdAt);
             } catch (JSONException ignored) { }
             return o;
         }
+    }
+
+    private static String deriveTitle(String body) {
+        String src = body != null ? body.trim() : "";
+        if (src.isEmpty()) return "";
+        int nl = src.indexOf('\n');
+        String firstLine = nl >= 0 ? src.substring(0, nl).trim() : src;
+        if (firstLine.length() <= 20) return firstLine;
+        return firstLine.substring(0, 20);
     }
 }

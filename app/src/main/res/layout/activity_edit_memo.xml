@@ -51,6 +51,16 @@
 
     </LinearLayout>
 
+	<EditText
+		android:id="@+id/etMemoTitle"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:hint="@string/title_hint"
+		android:inputType="textPersonName"
+		android:singleLine="true"
+		android:ellipsize="end"
+		android:paddingBottom="8dp" />
+
     <EditText
         android:id="@+id/etMemoContent"
         android:layout_width="match_parent"
