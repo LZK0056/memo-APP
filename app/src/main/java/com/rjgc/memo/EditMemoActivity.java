@@ -4,7 +4,6 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.View;
-import android.widget.Button;
 import android.widget.EditText;
 import android.widget.Toast;
 
@@ -33,10 +32,10 @@ public class EditMemoActivity extends AppCompatActivity {
 	public static final String RESULT_TEXT = "result_text";
 	public static final String RESULT_POSITION = "result_position";
 
-	private EditText etContent;
-	private TextView tvCount;
-	private Button btnSave;
-	private Button btnCancel;
+    private EditText etContent;
+    private TextView tvCount;
+    private TextView actionLeft;
+    private TextView actionRight;
 	private int mode = MODE_CREATE;
 	private int position = -1;
 	private String memoKey = "new";
@@ -58,10 +57,10 @@ public class EditMemoActivity extends AppCompatActivity {
 			return insets;
 		});
 
-		etContent = findViewById(R.id.etMemoContent);
-		tvCount = findViewById(R.id.tvCount);
-		btnSave = findViewById(R.id.btnSave);
-		btnCancel = findViewById(R.id.btnCancel);
+        etContent = findViewById(R.id.etMemoContent);
+        tvCount = findViewById(R.id.tvCount);
+        actionLeft = findViewById(R.id.actionLeft);
+        actionRight = findViewById(R.id.actionRight);
 
 		Intent intent = getIntent();
 		mode = intent.getIntExtra(EXTRA_MODE, MODE_CREATE);
@@ -82,20 +81,28 @@ public class EditMemoActivity extends AppCompatActivity {
 		etContent.setSelection(etContent.getText().length());
 		updateCount();
 
-		etContent.addTextChangedListener(new android.text.TextWatcher() {
+        etContent.addTextChangedListener(new android.text.TextWatcher() {
 			@Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
 			@Override public void onTextChanged(CharSequence s, int start, int before, int count) {
 				updateCount();
 				hasChanges = !TextUtils.equals(initialText, s);
 				scheduleAutosave();
+                updateLeftActionSymbol();
 			}
 			@Override public void afterTextChanged(android.text.Editable s) {}
 		});
 
-		setTitle(mode == MODE_EDIT ? R.string.edit_memo : R.string.add_memo);
+        setTitle(mode == MODE_EDIT ? R.string.edit_memo : R.string.add_memo);
 
-		btnSave.setOnClickListener(v -> onSave());
-		btnCancel.setOnClickListener(v -> tryFinish());
+        if (actionRight != null) {
+            actionRight.setText(getString(R.string.symbol_check));
+            actionRight.setContentDescription(getString(R.string.cd_save));
+            actionRight.setOnClickListener(v -> onSave());
+        }
+        if (actionLeft != null) {
+            updateLeftActionSymbol();
+            actionLeft.setOnClickListener(v -> tryFinish());
+        }
 	}
 
 	private void onSave() {
@@ -164,6 +171,17 @@ public class EditMemoActivity extends AppCompatActivity {
 	private String buildDraftKey() {
 		return (mode == MODE_EDIT ? "edit_" : "create_") + memoKey;
 	}
+
+    private void updateLeftActionSymbol() {
+        if (actionLeft == null) return;
+        if (hasChanges) {
+            actionLeft.setText(getString(R.string.symbol_close));
+            actionLeft.setContentDescription(getString(R.string.cd_close));
+        } else {
+            actionLeft.setText(getString(R.string.symbol_back));
+            actionLeft.setContentDescription(getString(R.string.cd_back));
+        }
+    }
 }
 
 
