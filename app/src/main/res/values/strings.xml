@@ -15,4 +15,9 @@
     <string name="unpin">取消置顶</string>
     <string name="menu_edit">编辑</string>
     <string name="menu_delete">删除</string>
+    <string name="unsaved_title">未保存的更改</string>
+    <string name="unsaved_message">你有未保存的内容，确定要放弃吗？</string>
+    <string name="discard">放弃</string>
+    <string name="keep_editing">继续编辑</string>
+    <string name="char_count">字数：%1$d</string>
 </resources>

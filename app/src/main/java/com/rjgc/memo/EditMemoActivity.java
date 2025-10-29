@@ -1,0 +1,169 @@
+package com.rjgc.memo;
+
+import android.content.Intent;
+import android.os.Bundle;
+import android.text.TextUtils;
+import android.view.View;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.Toast;
+
+import androidx.activity.EdgeToEdge;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.app.AlertDialog;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+
+import android.os.Handler;
+import android.os.Looper;
+import android.content.SharedPreferences;
+import android.widget.TextView;
+
+public class EditMemoActivity extends AppCompatActivity {
+
+	public static final String EXTRA_MODE = "mode";
+	public static final String EXTRA_POSITION = "position";
+	public static final String EXTRA_TEXT = "text";
+    public static final String EXTRA_MEMO_KEY = "memo_key";
+
+	public static final int MODE_CREATE = 0;
+	public static final int MODE_EDIT = 1;
+
+	public static final String RESULT_TEXT = "result_text";
+	public static final String RESULT_POSITION = "result_position";
+
+	private EditText etContent;
+	private TextView tvCount;
+	private Button btnSave;
+	private Button btnCancel;
+	private int mode = MODE_CREATE;
+	private int position = -1;
+	private String memoKey = "new";
+	private String initialText = "";
+	private boolean hasChanges = false;
+	private final Handler handler = new Handler(Looper.getMainLooper());
+	private final Runnable autosaveRunnable = this::autosaveDraft;
+	private static final long AUTOSAVE_DELAY_MS = 500;
+	private static final String DRAFT_SP = "memos_draft";
+
+	@Override
+	protected void onCreate(Bundle savedInstanceState) {
+		super.onCreate(savedInstanceState);
+		EdgeToEdge.enable(this);
+		setContentView(R.layout.activity_edit_memo);
+		ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.rootEdit), (v, insets) -> {
+			Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+			v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
+			return insets;
+		});
+
+		etContent = findViewById(R.id.etMemoContent);
+		tvCount = findViewById(R.id.tvCount);
+		btnSave = findViewById(R.id.btnSave);
+		btnCancel = findViewById(R.id.btnCancel);
+
+		Intent intent = getIntent();
+		mode = intent.getIntExtra(EXTRA_MODE, MODE_CREATE);
+		position = intent.getIntExtra(EXTRA_POSITION, -1);
+		String text = intent.getStringExtra(EXTRA_TEXT);
+		memoKey = intent.getStringExtra(EXTRA_MEMO_KEY);
+		if (TextUtils.isEmpty(memoKey)) memoKey = "new";
+
+		String draft = loadDraft();
+		if (!TextUtils.isEmpty(draft)) {
+			initialText = draft;
+		} else if (!TextUtils.isEmpty(text)) {
+			initialText = text;
+		} else {
+			initialText = "";
+		}
+		etContent.setText(initialText);
+		etContent.setSelection(etContent.getText().length());
+		updateCount();
+
+		etContent.addTextChangedListener(new android.text.TextWatcher() {
+			@Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+			@Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+				updateCount();
+				hasChanges = !TextUtils.equals(initialText, s);
+				scheduleAutosave();
+			}
+			@Override public void afterTextChanged(android.text.Editable s) {}
+		});
+
+		setTitle(mode == MODE_EDIT ? R.string.edit_memo : R.string.add_memo);
+
+		btnSave.setOnClickListener(v -> onSave());
+		btnCancel.setOnClickListener(v -> tryFinish());
+	}
+
+	private void onSave() {
+		String content = etContent.getText() != null ? etContent.getText().toString().trim() : "";
+		if (content.isEmpty()) {
+			Toast.makeText(this, R.string.input_hint, Toast.LENGTH_SHORT).show();
+			return;
+		}
+		Intent data = new Intent();
+		data.putExtra(RESULT_TEXT, content);
+		data.putExtra(RESULT_POSITION, position);
+		setResult(RESULT_OK, data);
+		clearDraft();
+		finish();
+	}
+
+	private void tryFinish() {
+		String current = etContent.getText() != null ? etContent.getText().toString() : "";
+		boolean changed = !TextUtils.equals(initialText, current);
+		if (!changed) { finish(); return; }
+		new AlertDialog.Builder(this)
+				.setTitle(R.string.unsaved_title)
+				.setMessage(R.string.unsaved_message)
+				.setPositiveButton(R.string.discard, (d, w) -> finish())
+				.setNegativeButton(R.string.keep_editing, null)
+				.show();
+	}
+
+	@Override
+	public void onBackPressed() {
+		tryFinish();
+	}
+
+	private void updateCount() {
+		int len = etContent.getText() != null ? etContent.getText().length() : 0;
+		if (tvCount != null) {
+			try {
+				tvCount.setText(getString(R.string.char_count, len));
+			} catch (Exception ignored) {
+				tvCount.setText(String.valueOf(len));
+			}
+		}
+	}
+
+	private void scheduleAutosave() {
+		handler.removeCallbacks(autosaveRunnable);
+		handler.postDelayed(autosaveRunnable, AUTOSAVE_DELAY_MS);
+	}
+
+	private void autosaveDraft() {
+		SharedPreferences sp = getSharedPreferences(DRAFT_SP, MODE_PRIVATE);
+		String content = etContent.getText() != null ? etContent.getText().toString() : "";
+		sp.edit().putString(buildDraftKey(), content).apply();
+	}
+
+	private String loadDraft() {
+		SharedPreferences sp = getSharedPreferences(DRAFT_SP, MODE_PRIVATE);
+		return sp.getString(buildDraftKey(), "");
+	}
+
+	private void clearDraft() {
+		SharedPreferences sp = getSharedPreferences(DRAFT_SP, MODE_PRIVATE);
+		sp.edit().remove(buildDraftKey()).apply();
+	}
+
+	private String buildDraftKey() {
+		return (mode == MODE_EDIT ? "edit_" : "create_") + memoKey;
+	}
+}
+
+

@@ -2,6 +2,7 @@ package com.rjgc.memo;
 
 import android.os.Bundle;
 import android.content.SharedPreferences;
+import android.content.Intent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -14,6 +15,9 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.result.ActivityResult;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AlertDialog;
 import androidx.core.graphics.Insets;
@@ -40,6 +44,7 @@ public class MainActivity extends AppCompatActivity {
     private ArrayAdapter<Memo> adapter;
     private final List<Memo> allMemos = new ArrayList<>();
     private final List<Memo> visibleMemos = new ArrayList<>();
+    private ActivityResultLauncher<Intent> editLauncher;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -56,10 +61,11 @@ public class MainActivity extends AppCompatActivity {
         etSearch = findViewById(R.id.etSearch);
         fabAdd = findViewById(R.id.fabAdd);
 
-		setupList();
-		loadMemos();
+        setupActivityResult();
+        setupList();
+        loadMemos();
 
-        fabAdd.setOnClickListener(v -> showAddOrEditDialog(-1));
+        fabAdd.setOnClickListener(v -> launchCreate());
 
         etSearch.addTextChangedListener(new TextWatcher() {
             @Override
@@ -94,43 +100,51 @@ public class MainActivity extends AppCompatActivity {
 		};
 		listView.setAdapter(adapter);
 
-        listView.setOnItemClickListener((parent, view, position, id) -> showAddOrEditDialog(position));
+        listView.setOnItemClickListener((parent, view, position, id) -> launchEdit(position));
         listView.setOnItemLongClickListener((parent, view, position, id) -> {
             showItemMenu(position);
             return true;
         });
 	}
 
-	private void showAddOrEditDialog(int editPosition) {
-		boolean isEdit = editPosition >= 0;
-		EditText input = new EditText(this);
-		input.setHint(getString(R.string.input_hint));
-		if (isEdit) {
-            input.setText(visibleMemos.get(editPosition).text);
-			input.setSelection(input.getText().length());
-		}
+    private void launchCreate() {
+        Intent intent = new Intent(this, EditMemoActivity.class);
+        intent.putExtra(EditMemoActivity.EXTRA_MODE, EditMemoActivity.MODE_CREATE);
+        intent.putExtra(EditMemoActivity.EXTRA_MEMO_KEY, "new");
+        editLauncher.launch(intent);
+    }
 
-		new AlertDialog.Builder(this)
-				.setTitle(isEdit ? R.string.edit_memo : R.string.add_memo)
-				.setView(input)
-				.setPositiveButton(R.string.save, (dialog, which) -> {
-					String text = input.getText().toString().trim();
-					if (text.isEmpty()) {
-						Toast.makeText(this, R.string.input_hint, Toast.LENGTH_SHORT).show();
-						return;
-					}
-                    if (isEdit) {
-                        Memo target = visibleMemos.get(editPosition);
+    private void launchEdit(int position) {
+        Memo target = visibleMemos.get(position);
+        Intent intent = new Intent(this, EditMemoActivity.class);
+        intent.putExtra(EditMemoActivity.EXTRA_MODE, EditMemoActivity.MODE_EDIT);
+        intent.putExtra(EditMemoActivity.EXTRA_POSITION, position);
+        intent.putExtra(EditMemoActivity.EXTRA_TEXT, target.text);
+        intent.putExtra(EditMemoActivity.EXTRA_MEMO_KEY, String.valueOf(target.createdAt));
+        editLauncher.launch(intent);
+    }
+
+    private void setupActivityResult() {
+        editLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), (ActivityResult result) -> {
+            if (result.getResultCode() == RESULT_OK && result.getData() != null) {
+                Intent data = result.getData();
+                String text = data.getStringExtra(EditMemoActivity.RESULT_TEXT);
+                int position = data.getIntExtra(EditMemoActivity.RESULT_POSITION, -1);
+                if (text != null) {
+                    if (position >= 0 && position < visibleMemos.size()) {
+                        // 编辑：更新实际对象
+                        Memo target = visibleMemos.get(position);
                         target.text = text;
                     } else {
+                        // 新建
                         allMemos.add(Memo.create(text));
                     }
                     saveMemos();
                     refreshVisible();
-				})
-				.setNegativeButton(R.string.cancel, null)
-				.show();
-	}
+                }
+            }
+        });
+    }
 
     private void confirmDelete(int position) {
 		new AlertDialog.Builder(this)
@@ -155,7 +169,7 @@ public class MainActivity extends AppCompatActivity {
                 .setItems(actions, (dialog, which) -> {
                     String action = actions[which];
                     if (action.equals(getString(R.string.menu_edit))) {
-                        showAddOrEditDialog(position);
+                        launchEdit(position);
                     } else if (action.equals(getString(R.string.pin))) {
                         item.pinned = true;
                         saveMemos();
