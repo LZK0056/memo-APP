@@ -58,7 +58,7 @@ public class EditMemoActivity extends AppCompatActivity {
 		});
 
         etContent = findViewById(R.id.etMemoContent);
-        tvCount = findViewById(R.id.tvCount);
+        tvCount = findViewById(R.id.tvCenter);
         actionLeft = findViewById(R.id.actionLeft);
         actionRight = findViewById(R.id.actionRight);
 

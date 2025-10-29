@@ -25,6 +25,8 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.color.MaterialColors;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -94,6 +96,21 @@ public class MainActivity extends AppCompatActivity {
                 if (item != null) {
                     String prefix = item.pinned ? "\uD83D\uDCCC " : ""; // 📌
                     tv.setText(prefix + item.text);
+                    MaterialCardView card = view.findViewById(R.id.card);
+                    if (card != null) {
+                        int primary = MaterialColors.getColor(card, com.google.android.material.R.attr.colorPrimary);
+                        int outline = MaterialColors.getColor(card, com.google.android.material.R.attr.colorOutline);
+                        float density = card.getResources().getDisplayMetrics().density;
+                        if (item.pinned) {
+                            card.setStrokeWidth((int)(2 * density));
+                            card.setStrokeColor(primary);
+                            card.setCardElevation(4 * density);
+                        } else {
+                            card.setStrokeWidth(0);
+                            card.setStrokeColor(outline);
+                            card.setCardElevation(2 * density);
+                        }
+                    }
                 }
 				return view;
 			}

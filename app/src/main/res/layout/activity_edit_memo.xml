@@ -27,6 +27,16 @@
             android:contentDescription="@string/cd_back" />
 
         <TextView
+            android:id="@+id/tvCenter"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text=""
+            android:textSize="14sp"
+            android:padding="8dp" />
+
+        <TextView
             android:id="@+id/actionRight"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -51,13 +61,7 @@
         android:inputType="textMultiLine"
         android:minLines="6" />
 
-    <TextView
-        android:id="@+id/tvCount"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="end"
-        android:text=""
-        android:paddingTop="8dp" />
+    
 
     
 
