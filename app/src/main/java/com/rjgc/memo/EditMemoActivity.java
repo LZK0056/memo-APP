@@ -192,13 +192,7 @@ public class EditMemoActivity extends AppCompatActivity {
 
 	private void updateCount() {
 		int len = etContent.getText() != null ? etContent.getText().length() : 0;
-		if (tvCount != null) {
-			try {
-				tvCount.setText(getString(R.string.char_count, len));
-			} catch (Exception ignored) {
-				tvCount.setText(String.valueOf(len));
-			}
-		}
+        updateTopStatus(len);
 	}
 
 	private void scheduleAutosave() {
@@ -349,6 +343,7 @@ public class EditMemoActivity extends AppCompatActivity {
         // 已锁的备忘录仍可直接编辑，不改变可编辑性
         etContent.setEnabled(true);
         etTitle.setEnabled(true);
+        updateTopStatus(etContent.getText() != null ? etContent.getText().length() : 0);
     }
 
     private boolean isLocked() {
@@ -458,6 +453,7 @@ public class EditMemoActivity extends AppCompatActivity {
             btnDelete.setText("🗑");
         }
         // Lock icon handled in applyLockState
+        updateTopStatus(etContent.getText() != null ? etContent.getText().length() : 0);
     }
 
     private void updateBottomLabels() {
@@ -480,6 +476,8 @@ public class EditMemoActivity extends AppCompatActivity {
                     long createdAt = obj.optLong("createdAt", -1);
                     if (String.valueOf(createdAt).equals(memoKey)) {
                         currentFavorite = obj.optBoolean("favorite", false);
+                        desiredFavorite = currentFavorite;
+                        updateTopStatus(etContent.getText() != null ? etContent.getText().length() : 0);
                         return;
                     }
                 }
@@ -502,11 +500,23 @@ public class EditMemoActivity extends AppCompatActivity {
                     if (String.valueOf(createdAt).equals(memoKey)) {
                         obj.put("favorite", value);
                         sp.edit().putString("memos_json", arr.toString()).apply();
+                        updateTopStatus(etContent.getText() != null ? etContent.getText().length() : 0);
                         return;
                     }
                 }
             }
         } catch (org.json.JSONException ignored) {}
+    }
+
+    private void updateTopStatus(int contentLength) {
+        if (tvCount == null) return;
+        String fav = desiredFavorite ? "★" : "☆";
+        String lock = isLocked() ? "🔒" : "🔓";
+        try {
+            tvCount.setText(fav + "  " + lock + "  " + getString(R.string.char_count, contentLength));
+        } catch (Exception ignored) {
+            tvCount.setText(fav + "  " + lock + "  " + contentLength);
+        }
     }
 }
 
