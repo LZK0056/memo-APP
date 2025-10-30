@@ -80,11 +80,23 @@ public class EditMemoActivity extends AppCompatActivity {
 		super.onCreate(savedInstanceState);
 		EdgeToEdge.enable(this);
         setContentView(R.layout.activity_edit_memo);
+        
+        // 为顶部栏设置状态栏padding
+        View topBar = findViewById(R.id.topBar);
+        if (topBar != null) {
+            ViewCompat.setOnApplyWindowInsetsListener(topBar, (v, insets) -> {
+                Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+                v.setPadding(v.getPaddingLeft(), systemBars.top, v.getPaddingRight(), v.getPaddingBottom());
+                return insets;
+            });
+        }
+        
+        // 为根视图设置底部padding（处理键盘）
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.rootEdit), (v, insets) -> {
             Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
             Insets imeInsets = insets.getInsets(WindowInsetsCompat.Type.ime());
             int bottomInset = Math.max(systemBars.bottom, imeInsets.bottom);
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, bottomInset);
+            v.setPadding(systemBars.left, 0, systemBars.right, bottomInset);
             return insets;
         });
 
