@@ -16,6 +16,9 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.color.MaterialColors;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -83,6 +86,7 @@ public class FavoritesActivity extends AppCompatActivity {
                     StringBuilder status = new StringBuilder();
                     if (item.favorite) status.append("★ ");
                     if (locked) status.append("🔐 ");
+                    if (item.pinned) status.append("\uD83D\uDCCC "); // 📌
                     if (tvTitle != null) tvTitle.setText(status.toString() + computedTitle);
                     if (tvSummary != null) {
                         if (locked) {
@@ -95,6 +99,21 @@ public class FavoritesActivity extends AppCompatActivity {
                     }
                     if (tvTime != null) {
                         tvTime.setText(formatTime(item.updatedAt > 0 ? item.updatedAt : item.createdAt));
+                    }
+                    MaterialCardView card = view.findViewById(R.id.card);
+                    if (card != null) {
+                        int primary = MaterialColors.getColor(card, com.google.android.material.R.attr.colorPrimary);
+                        int outline = MaterialColors.getColor(card, com.google.android.material.R.attr.colorOutline);
+                        float density = card.getResources().getDisplayMetrics().density;
+                        if (item.pinned) {
+                            card.setStrokeWidth((int)(2 * density));
+                            card.setStrokeColor(primary);
+                            card.setCardElevation(4 * density);
+                        } else {
+                            card.setStrokeWidth(0);
+                            card.setStrokeColor(outline);
+                            card.setCardElevation(2 * density);
+                        }
                     }
                 }
                 return view;
@@ -162,6 +181,15 @@ public class FavoritesActivity extends AppCompatActivity {
                     if (m.favorite) favorites.add(m);
                 }
             }
+            // 排序：置顶优先，然后按时间排序
+            String sortMode = getSortMode(sp);
+            boolean sortByCreated = "created".equals(sortMode);
+            favorites.sort((a, b) -> {
+                if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
+                long ta = sortByCreated ? a.createdAt : (a.updatedAt > 0 ? a.updatedAt : a.createdAt);
+                long tb = sortByCreated ? b.createdAt : (b.updatedAt > 0 ? b.updatedAt : b.createdAt);
+                return Long.compare(tb, ta);
+            });
             updateEmptyState();
             adapter.notifyDataSetChanged();
         } catch (JSONException e) {
@@ -169,6 +197,10 @@ public class FavoritesActivity extends AppCompatActivity {
             updateEmptyState();
             adapter.notifyDataSetChanged();
         }
+    }
+
+    private String getSortMode(SharedPreferences sp) {
+        return sp.getString("sort_mode", "updated");
     }
 
     private void updateEmptyState() {
@@ -206,12 +238,20 @@ public class FavoritesActivity extends AppCompatActivity {
 
     private void showItemMenuFavorite(int position) {
         Memo item = favorites.get(position);
-        String[] actions = new String[]{ getString(R.string.menu_edit), item.favorite ? getString(R.string.menu_unfavorite) : getString(R.string.menu_favorite), getString(R.string.menu_delete) };
+        String[] actions = item.pinned
+                ? new String[]{ getString(R.string.menu_edit), getString(R.string.unpin), item.favorite ? getString(R.string.menu_unfavorite) : getString(R.string.menu_favorite), getString(R.string.menu_delete) }
+                : new String[]{ getString(R.string.menu_edit), getString(R.string.pin), item.favorite ? getString(R.string.menu_unfavorite) : getString(R.string.menu_favorite), getString(R.string.menu_delete) };
         new androidx.appcompat.app.AlertDialog.Builder(this)
                 .setItems(actions, (dialog, which) -> {
                     String action = actions[which];
                     if (action.equals(getString(R.string.menu_edit))) {
                         launchEditWithSession(item, position, false);
+                    } else if (action.equals(getString(R.string.pin))) {
+                        setFieldInStorage(item.createdAt, "pinned", true);
+                        loadFavorites();
+                    } else if (action.equals(getString(R.string.unpin))) {
+                        setFieldInStorage(item.createdAt, "pinned", false);
+                        loadFavorites();
                     } else if (action.equals(getString(R.string.menu_favorite))) {
                         setFieldInStorage(item.createdAt, "favorite", true);
                         loadFavorites();

@@ -12,8 +12,8 @@ android {
         applicationId = "com.rjgc.memo"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.4.8"
+        versionCode = 2
+        versionName = "1.4.9"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

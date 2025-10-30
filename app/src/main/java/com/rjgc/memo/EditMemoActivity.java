@@ -4,6 +4,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.Toast;
 
@@ -55,6 +56,10 @@ public class EditMemoActivity extends AppCompatActivity {
     private TextView tvFavoriteLabel;
     private TextView tvDeleteLabel;
     private TextView tvLockLabel;
+    private View shareContainer;
+    private View favoriteContainer;
+    private View deleteContainer;
+    private View lockContainer;
     private boolean currentFavorite = false;
     private boolean desiredFavorite = false;
     private boolean desiredLocked = false;
@@ -154,6 +159,35 @@ public class EditMemoActivity extends AppCompatActivity {
             updateLeftActionSymbol();
             actionLeft.setOnClickListener(v -> tryFinish());
         }
+        
+        // 获取底部操作容器
+        ViewGroup bottomBar = findViewById(R.id.bottomBar);
+        if (bottomBar != null && bottomBar.getChildCount() >= 4) {
+            shareContainer = bottomBar.getChildAt(0);
+            favoriteContainer = bottomBar.getChildAt(1);
+            deleteContainer = bottomBar.getChildAt(2);
+            lockContainer = bottomBar.getChildAt(3);
+        }
+        
+        // 设置底部工具栏点击事件
+        if (shareContainer != null) {
+            shareContainer.setOnClickListener(v -> shareContent());
+        }
+        if (favoriteContainer != null) {
+            favoriteContainer.setOnClickListener(v -> onToggleFavorite());
+        }
+        if (deleteContainer != null) {
+            deleteContainer.setOnClickListener(v -> confirmDelete());
+        }
+        if (lockContainer != null) {
+            lockContainer.setOnClickListener(v -> toggleLock());
+        }
+        
+        loadCurrentFavorite();
+        desiredFavorite = currentFavorite;
+        applyLockState();
+        updateBottomIcons();
+        updateBottomLabels();
 	}
 
 	private void onSave() {
@@ -252,25 +286,6 @@ public class EditMemoActivity extends AppCompatActivity {
             actionLeft.setText(getString(R.string.symbol_back));
             actionLeft.setContentDescription(getString(R.string.cd_back));
         }
-
-        if (btnShare != null) {
-            btnShare.setOnClickListener(v -> shareContent());
-        }
-        if (btnFavorite != null) {
-            btnFavorite.setOnClickListener(v -> onToggleFavorite());
-        }
-        if (btnDelete != null) {
-            btnDelete.setOnClickListener(v -> confirmDelete());
-        }
-        if (btnLock != null) {
-            btnLock.setOnClickListener(v -> toggleLock());
-        }
-
-        loadCurrentFavorite();
-        desiredFavorite = currentFavorite;
-        applyLockState();
-        updateBottomIcons();
-        updateBottomLabels();
     }
 
     private void shareContent() {

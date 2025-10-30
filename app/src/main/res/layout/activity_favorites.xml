@@ -9,7 +9,9 @@
         android:id="@+id/topBarFav"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:padding="16dp">
+        android:padding="16dp"
+        android:background="?attr/colorPrimary"
+        android:elevation="4dp">
 
         <TextView
             android:id="@+id/btnBackFav"
@@ -17,6 +19,7 @@
             android:layout_height="wrap_content"
             android:text="⬅"
             android:textSize="20sp"
+            android:textColor="?attr/colorOnPrimary"
             android:clickable="true"
             android:focusable="true"
             android:paddingEnd="8dp"
@@ -29,7 +32,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/favorites_title"
-            android:textSize="18sp"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:textColor="?attr/colorOnPrimary"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintTop_toTopOf="parent"
@@ -57,7 +62,7 @@
             android:layout_gravity="center"
             android:text="@string/empty_favorites_hint"
             android:textSize="16sp"
-            android:textColor="#999999"
+            android:textColor="?android:attr/textColorSecondary"
             android:visibility="gone" />
 
     </FrameLayout>
