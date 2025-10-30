@@ -135,7 +135,16 @@ public class MainActivity extends AppCompatActivity {
                     }
                     String prefix = item.pinned ? "\uD83D\uDCCC " : ""; // 📌
                     if (tvTitle != null) tvTitle.setText(prefix + computedTitle);
-                    if (tvSummary != null) tvSummary.setText(summary);
+                    if (tvSummary != null) {
+                        boolean locked = isLocked(item);
+                        if (locked) {
+                            tvSummary.setText("");
+                            tvSummary.setVisibility(View.GONE);
+                        } else {
+                            tvSummary.setText(summary);
+                            tvSummary.setVisibility(View.VISIBLE);
+                        }
+                    }
                     MaterialCardView card = view.findViewById(R.id.card);
                     if (card != null) {
                         int primary = MaterialColors.getColor(card, com.google.android.material.R.attr.colorPrimary);
@@ -157,7 +166,14 @@ public class MainActivity extends AppCompatActivity {
 		};
 		listView.setAdapter(adapter);
 
-        listView.setOnItemClickListener((parent, view, position, id) -> launchEdit(position));
+        listView.setOnItemClickListener((parent, view, position, id) -> {
+            Memo target = visibleMemos.get(position);
+            if (isLocked(target)) {
+                promptEnterPassword(String.valueOf(target.createdAt), () -> launchEditWithSession(target, position, true));
+            } else {
+                launchEditWithSession(target, position, false);
+            }
+        });
         listView.setOnItemLongClickListener((parent, view, position, id) -> {
             showItemMenu(position);
             return true;
@@ -207,12 +223,17 @@ public class MainActivity extends AppCompatActivity {
 
     private void launchEdit(int position) {
         Memo target = visibleMemos.get(position);
+        launchEditWithSession(target, position, false);
+    }
+
+    private void launchEditWithSession(Memo target, int position, boolean sessionUnlocked) {
         Intent intent = new Intent(this, EditMemoActivity.class);
         intent.putExtra(EditMemoActivity.EXTRA_MODE, EditMemoActivity.MODE_EDIT);
         intent.putExtra(EditMemoActivity.EXTRA_POSITION, position);
         intent.putExtra(EditMemoActivity.EXTRA_TEXT, target.text);
         intent.putExtra(EditMemoActivity.EXTRA_TITLE, target.title);
         intent.putExtra(EditMemoActivity.EXTRA_MEMO_KEY, String.valueOf(target.createdAt));
+        intent.putExtra(EditMemoActivity.EXTRA_SESSION_UNLOCKED, sessionUnlocked);
         editLauncher.launch(intent);
     }
 
@@ -258,6 +279,10 @@ public class MainActivity extends AppCompatActivity {
                         saveMemos();
                         refreshVisible();
                         return;
+                    } else if (EditMemoActivity.ACTION_LOCK_STATE_CHANGED.equals(action)) {
+                        // Lock state stored separately; just refresh the list to update hidden summary
+                        refreshVisible();
+                        return;
                     }
                     }
                 }
@@ -287,6 +312,38 @@ public class MainActivity extends AppCompatActivity {
             if (String.valueOf(m.createdAt).equals(key)) return m;
         }
         return null;
+    }
+
+    private boolean isLocked(Memo memo) {
+        SharedPreferences sp = getSharedPreferences("memo_lock", MODE_PRIVATE);
+        return sp.getBoolean(lockKey(String.valueOf(memo.createdAt), "locked"), false);
+    }
+
+    private String lockKey(String key, String suffix) {
+        return "lock_" + key + "_" + suffix;
+    }
+
+    private interface PwdOk { void run(); }
+
+    private void promptEnterPassword(String memoKey, PwdOk onOk) {
+        final EditText input = new EditText(this);
+        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.action_unlock)
+                .setMessage(R.string.lock_enter_pwd)
+                .setView(input)
+                .setPositiveButton(R.string.ok, (d, w) -> {
+                    String p = input.getText() != null ? input.getText().toString() : "";
+                    SharedPreferences sp = getSharedPreferences("memo_lock", MODE_PRIVATE);
+                    String saved = sp.getString(lockKey(memoKey, "pwd"), "");
+                    if (p.equals(saved)) {
+                        onOk.run();
+                    } else {
+                        Toast.makeText(this, R.string.lock_wrong_pwd, Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
     }
 
     private void confirmDelete(int position) {

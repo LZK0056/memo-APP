@@ -57,21 +57,41 @@ public class FavoritesActivity extends AppCompatActivity {
                     String content = item.text != null ? item.text : "";
                     String computedTitle;
                     String summary;
-                    int nl = content.indexOf('\n');
-                    String first = nl >= 0 ? content.substring(0, nl) : content;
-                    String rest = nl >= 0 ? content.substring(nl + 1) : "";
-                    computedTitle = (item.title != null && item.title.trim().length() > 0)
-                            ? item.title.trim() : first.trim();
-                    summary = rest.trim();
+                    if (item.title != null && item.title.trim().length() > 0) {
+                        computedTitle = item.title.trim();
+                        summary = content.trim();
+                    } else {
+                        int nl = content.indexOf('\n');
+                        String first = nl >= 0 ? content.substring(0, nl) : content;
+                        String rest = nl >= 0 ? content.substring(nl + 1) : "";
+                        computedTitle = first.trim();
+                        summary = rest.trim();
+                    }
                     if (tvTitle != null) tvTitle.setText(computedTitle);
-                    if (tvSummary != null) tvSummary.setText(summary);
+                    if (tvSummary != null) {
+                        boolean locked = isLocked(item);
+                        if (locked) {
+                            tvSummary.setText("");
+                            tvSummary.setVisibility(View.GONE);
+                        } else {
+                            tvSummary.setText(summary);
+                            tvSummary.setVisibility(View.VISIBLE);
+                        }
+                    }
                 }
                 return view;
             }
         };
         listView.setAdapter(adapter);
 
-        listView.setOnItemClickListener((p, v, pos, id) -> launchEdit(pos));
+        listView.setOnItemClickListener((p, v, pos, id) -> {
+            Memo target = favorites.get(pos);
+            if (isLocked(target)) {
+                promptEnterPassword(String.valueOf(target.createdAt), () -> launchEditWithSession(target, pos, true));
+            } else {
+                launchEditWithSession(target, pos, false);
+            }
+        });
 
         setupActivityResult();
     }
@@ -93,12 +113,17 @@ public class FavoritesActivity extends AppCompatActivity {
 
     private void launchEdit(int position) {
         Memo target = favorites.get(position);
+        launchEditWithSession(target, position, false);
+    }
+
+    private void launchEditWithSession(Memo target, int position, boolean sessionUnlocked) {
         Intent intent = new Intent(this, EditMemoActivity.class);
         intent.putExtra(EditMemoActivity.EXTRA_MODE, EditMemoActivity.MODE_EDIT);
         intent.putExtra(EditMemoActivity.EXTRA_POSITION, -1);
         intent.putExtra(EditMemoActivity.EXTRA_TEXT, target.text);
         intent.putExtra(EditMemoActivity.EXTRA_TITLE, target.title);
         intent.putExtra(EditMemoActivity.EXTRA_MEMO_KEY, String.valueOf(target.createdAt));
+        intent.putExtra(EditMemoActivity.EXTRA_SESSION_UNLOCKED, sessionUnlocked);
         editLauncher.launch(intent);
     }
 
@@ -143,6 +168,38 @@ public class FavoritesActivity extends AppCompatActivity {
             m.createdAt = obj.optLong("createdAt", System.currentTimeMillis());
             return m;
         }
+    }
+
+    private boolean isLocked(Memo memo) {
+        SharedPreferences sp = getSharedPreferences("memo_lock", MODE_PRIVATE);
+        return sp.getBoolean(lockKey(String.valueOf(memo.createdAt), "locked"), false);
+    }
+
+    private String lockKey(String key, String suffix) {
+        return "lock_" + key + "_" + suffix;
+    }
+
+    private interface PwdOk { void run(); }
+
+    private void promptEnterPassword(String memoKey, PwdOk onOk) {
+        final android.widget.EditText input = new android.widget.EditText(this);
+        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(R.string.action_unlock)
+                .setMessage(R.string.lock_enter_pwd)
+                .setView(input)
+                .setPositiveButton(R.string.ok, (d, w) -> {
+                    String p = input.getText() != null ? input.getText().toString() : "";
+                    SharedPreferences sp = getSharedPreferences("memo_lock", MODE_PRIVATE);
+                    String saved = sp.getString(lockKey(memoKey, "pwd"), "");
+                    if (p.equals(saved)) {
+                        onOk.run();
+                    } else {
+                        android.widget.Toast.makeText(this, R.string.lock_wrong_pwd, android.widget.Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
     }
 }
 

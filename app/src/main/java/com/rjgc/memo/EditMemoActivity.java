@@ -26,6 +26,7 @@ public class EditMemoActivity extends AppCompatActivity {
 	public static final String EXTRA_TEXT = "text";
     public static final String EXTRA_TITLE = "title";
     public static final String EXTRA_MEMO_KEY = "memo_key";
+    public static final String EXTRA_SESSION_UNLOCKED = "session_unlocked";
 
 	public static final int MODE_CREATE = 0;
 	public static final int MODE_EDIT = 1;
@@ -37,6 +38,7 @@ public class EditMemoActivity extends AppCompatActivity {
     public static final String RESULT_MEMO_KEY = "result_memo_key";
     public static final String ACTION_DELETE = "delete";
     public static final String ACTION_TOGGLE_FAVORITE = "toggle_favorite";
+    public static final String ACTION_LOCK_STATE_CHANGED = "lock_state_changed";
 
     private EditText etContent;
     private EditText etTitle;
@@ -47,10 +49,15 @@ public class EditMemoActivity extends AppCompatActivity {
     private TextView btnFavorite;
     private TextView btnDelete;
     private TextView btnLock;
+    private TextView tvShareLabel;
+    private TextView tvFavoriteLabel;
+    private TextView tvDeleteLabel;
+    private TextView tvLockLabel;
     private boolean currentFavorite = false;
 	private int mode = MODE_CREATE;
 	private int position = -1;
 	private String memoKey = "new";
+    private boolean sessionUnlocked = false;
 	private String initialText = "";
 	private String initialTitle = "";
 	private boolean hasChanges = false;
@@ -81,6 +88,10 @@ public class EditMemoActivity extends AppCompatActivity {
         btnFavorite = findViewById(R.id.btnFavorite);
         btnDelete = findViewById(R.id.btnDelete);
         btnLock = findViewById(R.id.btnLock);
+        tvShareLabel = findViewById(R.id.tvShareLabel);
+        tvFavoriteLabel = findViewById(R.id.tvFavoriteLabel);
+        tvDeleteLabel = findViewById(R.id.tvDeleteLabel);
+        tvLockLabel = findViewById(R.id.tvLockLabel);
 
 		Intent intent = getIntent();
 		mode = intent.getIntExtra(EXTRA_MODE, MODE_CREATE);
@@ -88,6 +99,7 @@ public class EditMemoActivity extends AppCompatActivity {
 		String text = intent.getStringExtra(EXTRA_TEXT);
 		String title = intent.getStringExtra(EXTRA_TITLE);
 		memoKey = intent.getStringExtra(EXTRA_MEMO_KEY);
+        sessionUnlocked = intent.getBooleanExtra(EXTRA_SESSION_UNLOCKED, false);
 		if (TextUtils.isEmpty(memoKey)) memoKey = "new";
 
 		String[] draft = loadDraft();
@@ -257,6 +269,7 @@ public class EditMemoActivity extends AppCompatActivity {
         loadCurrentFavorite();
         applyLockState();
         updateBottomIcons();
+        updateBottomLabels();
     }
 
     private void shareContent() {
@@ -289,6 +302,7 @@ public class EditMemoActivity extends AppCompatActivity {
         data.putExtra(RESULT_POSITION, position);
         data.putExtra(RESULT_MEMO_KEY, memoKey);
         setResult(RESULT_OK, data);
+        updateBottomLabels();
     }
 
     private void confirmDelete() {
@@ -319,6 +333,7 @@ public class EditMemoActivity extends AppCompatActivity {
         } else {
             setLocked(true);
             applyLockState();
+            notifyLockStateChanged();
         }
     }
 
@@ -327,8 +342,9 @@ public class EditMemoActivity extends AppCompatActivity {
         if (btnLock != null) {
             btnLock.setText(locked ? "🔓" : "🔒");
         }
-        etContent.setEnabled(!locked);
-        etTitle.setEnabled(!locked);
+        boolean effectiveLocked = locked && !sessionUnlocked;
+        etContent.setEnabled(!effectiveLocked);
+        etTitle.setEnabled(!effectiveLocked);
     }
 
     private boolean isLocked() {
@@ -416,6 +432,15 @@ public class EditMemoActivity extends AppCompatActivity {
     private void onUnlockSuccess() {
         setLocked(false);
         applyLockState();
+        notifyLockStateChanged();
+        updateBottomLabels();
+    }
+
+    private void notifyLockStateChanged() {
+        Intent data = new Intent();
+        data.putExtra(RESULT_ACTION, ACTION_LOCK_STATE_CHANGED);
+        data.putExtra(RESULT_MEMO_KEY, memoKey);
+        setResult(RESULT_OK, data);
     }
 
     private void updateBottomIcons() {
@@ -429,6 +454,13 @@ public class EditMemoActivity extends AppCompatActivity {
             btnDelete.setText("🗑");
         }
         // Lock icon handled in applyLockState
+    }
+
+    private void updateBottomLabels() {
+        if (tvShareLabel != null) tvShareLabel.setText(getString(R.string.action_share));
+        if (tvDeleteLabel != null) tvDeleteLabel.setText(getString(R.string.action_delete));
+        if (tvFavoriteLabel != null) tvFavoriteLabel.setText(currentFavorite ? getString(R.string.fav_remove) : getString(R.string.fav_add));
+        if (tvLockLabel != null) tvLockLabel.setText(isLocked() ? getString(R.string.action_unlock) : getString(R.string.action_lock));
     }
 
     private void loadCurrentFavorite() {
