@@ -351,7 +351,7 @@ public class EditMemoActivity extends AppCompatActivity {
         boolean locked = isLocked();
         boolean showLocked = (mode == MODE_EDIT) ? locked : desiredLocked;
         if (btnLock != null) {
-            btnLock.setText(showLocked ? "🔓" : "🔒");
+            btnLock.setText(showLocked ? "🗝" : "🔐");
         }
         // 已锁的备忘录仍可直接编辑，不改变可编辑性
         etContent.setEnabled(true);
@@ -539,12 +539,22 @@ public class EditMemoActivity extends AppCompatActivity {
         if (tvCount == null) return;
         String fav = desiredFavorite ? "★" : "☆";
         boolean showLocked = (mode == MODE_EDIT) ? isLocked() : desiredLocked;
-        String lock = showLocked ? "🔒" : "🔓";
-        try {
-            tvCount.setText(fav + "  " + lock + "  " + getString(R.string.char_count, contentLength));
-        } catch (Exception ignored) {
-            tvCount.setText(fav + "  " + lock + "  " + contentLength);
+        String text;
+        if (showLocked) {
+            String lock = "🔐";
+            try {
+                text = fav + "  " + lock + "  " + getString(R.string.char_count, contentLength);
+            } catch (Exception ignored) {
+                text = fav + "  " + lock + "  " + contentLength;
+            }
+        } else {
+            try {
+                text = fav + "  " + getString(R.string.char_count, contentLength);
+            } catch (Exception ignored) {
+                text = fav + "  " + contentLength;
+            }
         }
+        tvCount.setText(text);
     }
 }
 

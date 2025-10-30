@@ -153,7 +153,7 @@ public class MainActivity extends AppCompatActivity {
                     boolean locked = isLocked(item);
                     StringBuilder status = new StringBuilder();
                     if (item.favorite) status.append("★ ");
-                    if (locked) status.append("🔒 ");
+                    if (locked) status.append("🔐 ");
                     if (item.pinned) status.append("\uD83D\uDCCC "); // 📌
                     if (tvTitle != null) tvTitle.setText(status.toString() + computedTitle);
                     if (tvSummary != null) {
@@ -226,7 +226,7 @@ public class MainActivity extends AppCompatActivity {
                     boolean locked = isLocked(item);
                     StringBuilder status = new StringBuilder();
                     if (item.favorite) status.append("★ ");
-                    if (locked) status.append("🔒 ");
+                    if (locked) status.append("🔐 ");
                     if (item.pinned) status.append("\uD83D\uDCCC ");
                     if (tvTitle != null) tvTitle.setText(status.toString() + computedTitle);
                     if (tvSummary != null) {
