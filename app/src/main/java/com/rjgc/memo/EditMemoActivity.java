@@ -46,6 +46,7 @@ public class EditMemoActivity extends AppCompatActivity {
     private EditText etContent;
     private EditText etTitle;
     private TextView tvCount;
+    private TextView tvCharCount;
     private TextView actionLeft;
     private TextView actionRight;
     private TextView btnShare;
@@ -103,6 +104,7 @@ public class EditMemoActivity extends AppCompatActivity {
 		etContent = findViewById(R.id.etMemoContent);
 		etTitle = findViewById(R.id.etMemoTitle);
         tvCount = findViewById(R.id.tvCenter);
+        tvCharCount = findViewById(R.id.tvCharCount);
         actionLeft = findViewById(R.id.actionLeft);
         actionRight = findViewById(R.id.actionRight);
         btnShare = findViewById(R.id.btnShare);
@@ -242,6 +244,7 @@ public class EditMemoActivity extends AppCompatActivity {
 	private void updateCount() {
 		int len = etContent.getText() != null ? etContent.getText().length() : 0;
         updateTopStatus(len);
+        updateCharCount(len);
 	}
 
 	private void scheduleAutosave() {
@@ -577,19 +580,19 @@ public class EditMemoActivity extends AppCompatActivity {
         String text;
         if (showLocked) {
             String lock = "🔐";
-            try {
-                text = fav + "  " + lock + "  " + getString(R.string.char_count, contentLength);
-            } catch (Exception ignored) {
-                text = fav + "  " + lock + "  " + contentLength;
-            }
+            // 顶部只显示：星标 锁
+            text = fav + " " + lock;
         } else {
-            try {
-                text = fav + "  " + getString(R.string.char_count, contentLength);
-            } catch (Exception ignored) {
-                text = fav + "  " + contentLength;
-            }
+            // 顶部只显示：星标
+            text = fav;
         }
         tvCount.setText(text);
+    }
+
+    private void updateCharCount(int count) {
+        if (tvCharCount != null) {
+            tvCharCount.setText("字数：" + count);
+        }
     }
 }
 
