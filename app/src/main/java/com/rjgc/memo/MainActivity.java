@@ -34,6 +34,9 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -135,6 +138,7 @@ public class MainActivity extends AppCompatActivity {
 				}
                 TextView tvTitle = view.findViewById(R.id.tvTitle);
                 TextView tvSummary = view.findViewById(R.id.tvSummary);
+                TextView tvTime = view.findViewById(R.id.tvTime);
                 Memo item = getItem(position);
                 if (item != null) {
                     String content = item.text != null ? item.text : "";
@@ -164,6 +168,9 @@ public class MainActivity extends AppCompatActivity {
                             tvSummary.setText(summary);
                             tvSummary.setVisibility(View.VISIBLE);
                         }
+                    }
+                    if (tvTime != null) {
+                        tvTime.setText(formatTime(item.updatedAt > 0 ? item.updatedAt : item.createdAt));
                     }
                     MaterialCardView card = view.findViewById(R.id.card);
                     if (card != null) {
@@ -208,6 +215,7 @@ public class MainActivity extends AppCompatActivity {
                 }
                 TextView tvTitle = view.findViewById(R.id.tvTitle);
                 TextView tvSummary = view.findViewById(R.id.tvSummary);
+                TextView tvTime = view.findViewById(R.id.tvTime);
                 Memo item = getItem(position);
                 if (item != null) {
                     String content = item.text != null ? item.text : "";
@@ -237,6 +245,9 @@ public class MainActivity extends AppCompatActivity {
                             tvSummary.setText(summary);
                             tvSummary.setVisibility(View.VISIBLE);
                         }
+                    }
+                    if (tvTime != null) {
+                        tvTime.setText(formatTime(item.updatedAt > 0 ? item.updatedAt : item.createdAt));
                     }
                 }
                 return view;
@@ -350,6 +361,7 @@ public class MainActivity extends AppCompatActivity {
                             SharedPreferences sp = getSharedPreferences("memo_lock", MODE_PRIVATE);
                             sp.edit().putBoolean(lockKey(String.valueOf(target.createdAt), "locked"), lockedExtra).apply();
                         }
+                        target.updatedAt = System.currentTimeMillis();
                     } else {
                         Memo created = Memo.create(title, text);
                         if (hasFavoriteExtra) created.favorite = favExtra;
@@ -432,6 +444,15 @@ public class MainActivity extends AppCompatActivity {
                 })
                 .setNegativeButton(R.string.cancel, null)
                 .show();
+    }
+
+    private String formatTime(long millis) {
+        try {
+            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault());
+            return sdf.format(new Date(millis));
+        } catch (Exception e) {
+            return String.valueOf(millis);
+        }
     }
 
     private void confirmDelete(int position) {
@@ -599,14 +620,18 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
         }
-        // 置顶优先显示
+        // 置顶优先，其次按最后修改时间倒序
         visibleMemos.sort((a, b) -> {
-            if (a.pinned == b.pinned) return 0;
-            return a.pinned ? -1 : 1;
+            if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
+            long ta = a.updatedAt > 0 ? a.updatedAt : a.createdAt;
+            long tb = b.updatedAt > 0 ? b.updatedAt : b.createdAt;
+            return Long.compare(tb, ta);
         });
         visibleFavorites.sort((a, b) -> {
-            if (a.pinned == b.pinned) return 0;
-            return a.pinned ? -1 : 1;
+            if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
+            long ta = a.updatedAt > 0 ? a.updatedAt : a.createdAt;
+            long tb = b.updatedAt > 0 ? b.updatedAt : b.createdAt;
+            return Long.compare(tb, ta);
         });
         // toggle favorites section visibility
         if (tvFavoritesTitle != null) {
@@ -629,6 +654,7 @@ public class MainActivity extends AppCompatActivity {
         boolean pinned;
         boolean favorite;
         long createdAt;
+        long updatedAt;
 
         static Memo create(String text) {
             return create(null, text);
@@ -641,6 +667,7 @@ public class MainActivity extends AppCompatActivity {
             m.pinned = false;
             m.favorite = false;
             m.createdAt = System.currentTimeMillis();
+            m.updatedAt = m.createdAt;
             return m;
         }
 
@@ -654,6 +681,7 @@ public class MainActivity extends AppCompatActivity {
             m.pinned = obj.optBoolean("pinned", false);
             m.favorite = obj.optBoolean("favorite", false);
             m.createdAt = obj.optLong("createdAt", System.currentTimeMillis());
+            m.updatedAt = obj.optLong("updatedAt", m.createdAt);
             return m;
         }
 
@@ -665,6 +693,7 @@ public class MainActivity extends AppCompatActivity {
                 o.put("pinned", pinned);
                 o.put("favorite", favorite);
                 o.put("createdAt", createdAt);
+                o.put("updatedAt", updatedAt > 0 ? updatedAt : createdAt);
             } catch (JSONException ignored) { }
             return o;
         }
