@@ -34,8 +34,9 @@ public class EditMemoActivity extends AppCompatActivity {
 	public static final String RESULT_TITLE = "result_title";
 	public static final String RESULT_POSITION = "result_position";
     public static final String RESULT_ACTION = "result_action";
+    public static final String RESULT_MEMO_KEY = "result_memo_key";
     public static final String ACTION_DELETE = "delete";
-    public static final String ACTION_TOGGLE_PIN = "toggle_pin";
+    public static final String ACTION_TOGGLE_FAVORITE = "toggle_favorite";
 
     private EditText etContent;
     private EditText etTitle;
@@ -46,6 +47,7 @@ public class EditMemoActivity extends AppCompatActivity {
     private TextView btnFavorite;
     private TextView btnDelete;
     private TextView btnLock;
+    private boolean currentFavorite = false;
 	private int mode = MODE_CREATE;
 	private int position = -1;
 	private String memoKey = "new";
@@ -146,10 +148,11 @@ public class EditMemoActivity extends AppCompatActivity {
 			return;
 		}
 		String finalTitle = editedTitle.isEmpty() ? deriveTitle(content) : editedTitle;
-		Intent data = new Intent();
+        Intent data = new Intent();
 		data.putExtra(RESULT_TEXT, content);
 		data.putExtra(RESULT_TITLE, finalTitle);
 		data.putExtra(RESULT_POSITION, position);
+        data.putExtra(RESULT_MEMO_KEY, memoKey);
 		setResult(RESULT_OK, data);
 		clearDraft();
 		finish();
@@ -251,7 +254,9 @@ public class EditMemoActivity extends AppCompatActivity {
             btnLock.setOnClickListener(v -> toggleLock());
         }
 
+        loadCurrentFavorite();
         applyLockState();
+        updateBottomIcons();
     }
 
     private void shareContent() {
@@ -273,11 +278,17 @@ public class EditMemoActivity extends AppCompatActivity {
             Toast.makeText(this, R.string.toast_cannot_favorite_in_create, Toast.LENGTH_SHORT).show();
             return;
         }
+        // Toggle locally and persist
+        currentFavorite = !currentFavorite;
+        persistFavorite(currentFavorite);
+        updateBottomIcons();
+
+        // Also notify caller to refresh
         Intent data = new Intent();
-        data.putExtra(RESULT_ACTION, ACTION_TOGGLE_PIN);
+        data.putExtra(RESULT_ACTION, ACTION_TOGGLE_FAVORITE);
         data.putExtra(RESULT_POSITION, position);
+        data.putExtra(RESULT_MEMO_KEY, memoKey);
         setResult(RESULT_OK, data);
-        finish();
     }
 
     private void confirmDelete() {
@@ -288,6 +299,7 @@ public class EditMemoActivity extends AppCompatActivity {
                 Intent data = new Intent();
                 data.putExtra(RESULT_ACTION, ACTION_DELETE);
                 data.putExtra(RESULT_POSITION, position);
+                data.putExtra(RESULT_MEMO_KEY, memoKey);
                 setResult(RESULT_OK, data);
                 clearDraft();
                 finish();
@@ -297,15 +309,23 @@ public class EditMemoActivity extends AppCompatActivity {
     }
 
     private void toggleLock() {
+        if (!hasPassword()) {
+            promptSetPassword();
+            return;
+        }
         boolean locked = isLocked();
-        setLocked(!locked);
-        applyLockState();
+        if (locked) {
+            promptEnterPassword(this::onUnlockSuccess);
+        } else {
+            setLocked(true);
+            applyLockState();
+        }
     }
 
     private void applyLockState() {
         boolean locked = isLocked();
         if (btnLock != null) {
-            btnLock.setText(locked ? R.string.action_unlock : R.string.action_lock);
+            btnLock.setText(locked ? "🔓" : "🔒");
         }
         etContent.setEnabled(!locked);
         etTitle.setEnabled(!locked);
@@ -313,16 +333,144 @@ public class EditMemoActivity extends AppCompatActivity {
 
     private boolean isLocked() {
         SharedPreferences sp = getSharedPreferences("memo_lock", MODE_PRIVATE);
-        return sp.getBoolean(lockKey(), false);
+        return sp.getBoolean(lockKey("locked"), false);
     }
 
     private void setLocked(boolean value) {
         SharedPreferences sp = getSharedPreferences("memo_lock", MODE_PRIVATE);
-        sp.edit().putBoolean(lockKey(), value).apply();
+        sp.edit().putBoolean(lockKey("locked"), value).apply();
     }
 
-    private String lockKey() {
-        return "lock_" + (memoKey != null ? memoKey : "new");
+    private String lockKey(String suffix) {
+        return "lock_" + (memoKey != null ? memoKey : "new") + "_" + suffix;
+    }
+
+    private boolean hasPassword() {
+        SharedPreferences sp = getSharedPreferences("memo_lock", MODE_PRIVATE);
+        return !TextUtils.isEmpty(sp.getString(lockKey("pwd"), ""));
+    }
+
+    private void setPassword(String pwd) {
+        SharedPreferences sp = getSharedPreferences("memo_lock", MODE_PRIVATE);
+        sp.edit().putString(lockKey("pwd"), pwd).apply();
+    }
+
+    private String getPassword() {
+        SharedPreferences sp = getSharedPreferences("memo_lock", MODE_PRIVATE);
+        return sp.getString(lockKey("pwd"), "");
+    }
+
+    private interface PwdCallback { void onOk(); }
+
+    private void promptSetPassword() {
+        final EditText input1 = new EditText(this);
+        input1.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        new AlertDialog.Builder(this)
+            .setTitle(R.string.lock_set_title)
+            .setMessage(R.string.lock_set_msg)
+            .setView(input1)
+            .setPositiveButton(R.string.ok, (d, w) -> {
+                String p1 = input1.getText() != null ? input1.getText().toString() : "";
+                final EditText input2 = new EditText(this);
+                input2.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+                new AlertDialog.Builder(this)
+                    .setTitle(R.string.lock_set_title)
+                    .setMessage(R.string.lock_set_confirm_msg)
+                    .setView(input2)
+                    .setPositiveButton(R.string.ok, (d2, w2) -> {
+                        String p2 = input2.getText() != null ? input2.getText().toString() : "";
+                        if (TextUtils.equals(p1, p2) && !TextUtils.isEmpty(p2)) {
+                            setPassword(p2);
+                            setLocked(true);
+                            applyLockState();
+                        } else {
+                            Toast.makeText(this, R.string.lock_wrong_pwd, Toast.LENGTH_SHORT).show();
+                        }
+                    })
+                    .setNegativeButton(R.string.cancel, null)
+                    .show();
+            })
+            .setNegativeButton(R.string.cancel, null)
+            .show();
+    }
+
+    private void promptEnterPassword(PwdCallback cb) {
+        final EditText input = new EditText(this);
+        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        new AlertDialog.Builder(this)
+            .setTitle(R.string.action_unlock)
+            .setMessage(R.string.lock_enter_pwd)
+            .setView(input)
+            .setPositiveButton(R.string.ok, (d, w) -> {
+                String p = input.getText() != null ? input.getText().toString() : "";
+                if (TextUtils.equals(p, getPassword())) {
+                    cb.onOk();
+                } else {
+                    Toast.makeText(this, R.string.lock_wrong_pwd, Toast.LENGTH_SHORT).show();
+                }
+            })
+            .setNegativeButton(R.string.cancel, null)
+            .show();
+    }
+
+    private void onUnlockSuccess() {
+        setLocked(false);
+        applyLockState();
+    }
+
+    private void updateBottomIcons() {
+        if (btnFavorite != null) {
+            btnFavorite.setText(currentFavorite ? "★" : "☆");
+        }
+        if (btnShare != null && btnShare.getText().length() == 0) {
+            btnShare.setText("📤");
+        }
+        if (btnDelete != null && btnDelete.getText().length() == 0) {
+            btnDelete.setText("🗑");
+        }
+        // Lock icon handled in applyLockState
+    }
+
+    private void loadCurrentFavorite() {
+        if (TextUtils.isEmpty(memoKey)) { currentFavorite = false; return; }
+        SharedPreferences sp = getSharedPreferences("memos_pref", MODE_PRIVATE);
+        String json = sp.getString("memos_json", "[]");
+        try {
+            org.json.JSONArray arr = new org.json.JSONArray(json);
+            for (int i = 0; i < arr.length(); i++) {
+                Object o = arr.get(i);
+                if (o instanceof org.json.JSONObject) {
+                    org.json.JSONObject obj = (org.json.JSONObject) o;
+                    long createdAt = obj.optLong("createdAt", -1);
+                    if (String.valueOf(createdAt).equals(memoKey)) {
+                        currentFavorite = obj.optBoolean("favorite", false);
+                        return;
+                    }
+                }
+            }
+        } catch (org.json.JSONException ignored) {}
+        currentFavorite = false;
+    }
+
+    private void persistFavorite(boolean value) {
+        if (TextUtils.isEmpty(memoKey)) return;
+        SharedPreferences sp = getSharedPreferences("memos_pref", MODE_PRIVATE);
+        String json = sp.getString("memos_json", "[]");
+        try {
+            org.json.JSONArray arr = new org.json.JSONArray(json);
+            for (int i = 0; i < arr.length(); i++) {
+                Object o = arr.get(i);
+                if (o instanceof org.json.JSONObject) {
+                    org.json.JSONObject obj = (org.json.JSONObject) o;
+                    long createdAt = obj.optLong("createdAt", -1);
+                    if (String.valueOf(createdAt).equals(memoKey)) {
+                        obj.put("favorite", value);
+                        sp.edit().putString("memos_json", arr.toString()).apply();
+                        return;
+                    }
+                }
+            }
+        } catch (org.json.JSONException ignored) {}
     }
 }
 

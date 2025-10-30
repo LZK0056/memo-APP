@@ -25,6 +25,9 @@
             android:name=".EditMemoActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize|stateHidden" />
+        <activity
+            android:name=".FavoritesActivity"
+            android:exported="false" />
     </application>
 
 </manifest>

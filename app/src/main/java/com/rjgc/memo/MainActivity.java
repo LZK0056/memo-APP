@@ -41,12 +41,16 @@ public class MainActivity extends AppCompatActivity {
 	private static final String KEY_MEMOS_JSON = "memos_json";
 
     private ListView listView;
+    private ListView listViewFavorites;
+    private TextView tvFavoritesTitle;
     private EditText etSearch;
     private FloatingActionButton fabAdd;
     private int fabBaseBottomMargin;
     private ArrayAdapter<Memo> adapter;
+    private ArrayAdapter<Memo> favAdapter;
     private final List<Memo> allMemos = new ArrayList<>();
     private final List<Memo> visibleMemos = new ArrayList<>();
+    private final List<Memo> visibleFavorites = new ArrayList<>();
     private ActivityResultLauncher<Intent> editLauncher;
 
     @Override
@@ -56,6 +60,8 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
 
         listView = findViewById(R.id.listViewMemos);
+        listViewFavorites = findViewById(R.id.listViewFavorites);
+        tvFavoritesTitle = findViewById(R.id.tvFavoritesTitle);
         etSearch = findViewById(R.id.etSearch);
         fabAdd = findViewById(R.id.fabAdd);
         ViewGroup.MarginLayoutParams fabLayoutParams = (ViewGroup.MarginLayoutParams) fabAdd.getLayoutParams();
@@ -80,6 +86,13 @@ public class MainActivity extends AppCompatActivity {
         loadMemos();
 
         fabAdd.setOnClickListener(v -> launchCreate());
+
+        if (tvFavoritesTitle != null) {
+            tvFavoritesTitle.setOnClickListener(v -> {
+                Intent i = new Intent(this, FavoritesActivity.class);
+                startActivity(i);
+            });
+        }
 
         etSearch.addTextChangedListener(new TextWatcher() {
             @Override
@@ -149,6 +162,40 @@ public class MainActivity extends AppCompatActivity {
             showItemMenu(position);
             return true;
         });
+
+        favAdapter = new ArrayAdapter<Memo>(this, 0, visibleFavorites) {
+            @Override
+            public View getView(int position, View convertView, ViewGroup parent) {
+                View view = convertView;
+                if (view == null) {
+                    view = LayoutInflater.from(getContext()).inflate(R.layout.item_memo, parent, false);
+                }
+                TextView tvTitle = view.findViewById(R.id.tvTitle);
+                TextView tvSummary = view.findViewById(R.id.tvSummary);
+                Memo item = getItem(position);
+                if (item != null) {
+                    String content = item.text != null ? item.text : "";
+                    String computedTitle;
+                    String summary;
+                    if (item.title != null && item.title.trim().length() > 0) {
+                        computedTitle = item.title.trim();
+                        summary = content.trim();
+                    } else {
+                        int nl = content.indexOf('\n');
+                        String first = nl >= 0 ? content.substring(0, nl) : content;
+                        String rest = nl >= 0 ? content.substring(nl + 1) : "";
+                        computedTitle = first.trim();
+                        summary = rest.trim();
+                    }
+                    String prefix = item.pinned ? "\uD83D\uDCCC " : ""; // 📌
+                    if (tvTitle != null) tvTitle.setText(prefix + computedTitle);
+                    if (tvSummary != null) tvSummary.setText(summary);
+                }
+                return view;
+            }
+        };
+        listViewFavorites.setAdapter(favAdapter);
+        listViewFavorites.setOnItemClickListener((parent, view, position, id) -> launchEditFavorite(position));
 	}
 
     private void launchCreate() {
@@ -169,38 +216,62 @@ public class MainActivity extends AppCompatActivity {
         editLauncher.launch(intent);
     }
 
+    private void launchEditFavorite(int position) {
+        Memo target = visibleFavorites.get(position);
+        Intent intent = new Intent(this, EditMemoActivity.class);
+        intent.putExtra(EditMemoActivity.EXTRA_MODE, EditMemoActivity.MODE_EDIT);
+        intent.putExtra(EditMemoActivity.EXTRA_POSITION, findVisibleIndex(target));
+        intent.putExtra(EditMemoActivity.EXTRA_TEXT, target.text);
+        intent.putExtra(EditMemoActivity.EXTRA_TITLE, target.title);
+        intent.putExtra(EditMemoActivity.EXTRA_MEMO_KEY, String.valueOf(target.createdAt));
+        editLauncher.launch(intent);
+    }
+
+    private int findVisibleIndex(Memo target) {
+        for (int i = 0; i < visibleMemos.size(); i++) {
+            if (visibleMemos.get(i) == target) return i;
+        }
+        return -1;
+    }
+
     private void setupActivityResult() {
         editLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), (ActivityResult result) -> {
             if (result.getResultCode() == RESULT_OK && result.getData() != null) {
                 Intent data = result.getData();
                 String action = data.getStringExtra(EditMemoActivity.RESULT_ACTION);
                 int position = data.getIntExtra(EditMemoActivity.RESULT_POSITION, -1);
+                String memoKey = data.getStringExtra(EditMemoActivity.RESULT_MEMO_KEY);
+                Memo targetByKey = findByKey(memoKey);
 
-                if (action != null && position >= 0 && position < visibleMemos.size()) {
-                    Memo target = visibleMemos.get(position);
+                if (action != null) {
+                    Memo target = targetByKey != null
+                            ? targetByKey
+                            : (position >= 0 && position < visibleMemos.size() ? visibleMemos.get(position) : null);
+                    if (target != null) {
                     if (EditMemoActivity.ACTION_DELETE.equals(action)) {
                         allMemos.remove(target);
                         saveMemos();
                         refreshVisible();
                         return;
-                    } else if (EditMemoActivity.ACTION_TOGGLE_PIN.equals(action)) {
-                        target.pinned = !target.pinned;
+                        } else if ("toggle_favorite".equals(action)) {
+                        target.favorite = !target.favorite;
                         saveMemos();
                         refreshVisible();
                         return;
+                    }
                     }
                 }
 
                 String text = data.getStringExtra(EditMemoActivity.RESULT_TEXT);
                 String title = data.getStringExtra(EditMemoActivity.RESULT_TITLE);
                 if (text != null) {
-                    if (position >= 0 && position < visibleMemos.size()) {
-                        // 编辑：更新实际对象
-                        Memo target = visibleMemos.get(position);
+                    Memo target = targetByKey != null
+                            ? targetByKey
+                            : (position >= 0 && position < visibleMemos.size() ? visibleMemos.get(position) : null);
+                    if (target != null) {
                         target.text = text;
                         target.title = title != null ? title : deriveTitle(text);
                     } else {
-                        // 新建
                         allMemos.add(Memo.create(title, text));
                     }
                     saveMemos();
@@ -208,6 +279,14 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
         });
+    }
+
+    private Memo findByKey(String key) {
+        if (key == null) return null;
+        for (Memo m : allMemos) {
+            if (String.valueOf(m.createdAt).equals(key)) return m;
+        }
+        return null;
     }
 
     private void confirmDelete(int position) {
@@ -283,6 +362,7 @@ public class MainActivity extends AppCompatActivity {
     private void refreshVisible() {
         String q = etSearch.getText() != null ? etSearch.getText().toString().trim().toLowerCase() : "";
         visibleMemos.clear();
+        visibleFavorites.clear();
         for (Memo m : allMemos) {
             boolean match = q.isEmpty();
             if (!match) {
@@ -291,7 +371,11 @@ public class MainActivity extends AppCompatActivity {
                 match = title.contains(q) || body.contains(q);
             }
             if (match) {
-                visibleMemos.add(m);
+                if (m.favorite) {
+                    visibleFavorites.add(m);
+                } else {
+                    visibleMemos.add(m);
+                }
             }
         }
         // 置顶优先显示
@@ -299,13 +383,26 @@ public class MainActivity extends AppCompatActivity {
             if (a.pinned == b.pinned) return 0;
             return a.pinned ? -1 : 1;
         });
+        visibleFavorites.sort((a, b) -> {
+            if (a.pinned == b.pinned) return 0;
+            return a.pinned ? -1 : 1;
+        });
+        // toggle favorites section visibility
+        if (tvFavoritesTitle != null) {
+            tvFavoritesTitle.setVisibility(visibleFavorites.isEmpty() ? View.GONE : View.VISIBLE);
+        }
+        if (listViewFavorites != null) {
+            listViewFavorites.setVisibility(visibleFavorites.isEmpty() ? View.GONE : View.VISIBLE);
+        }
         adapter.notifyDataSetChanged();
+        favAdapter.notifyDataSetChanged();
     }
 
     private static class Memo {
         String title;
         String text;
         boolean pinned;
+        boolean favorite;
         long createdAt;
 
         static Memo create(String text) {
@@ -317,6 +414,7 @@ public class MainActivity extends AppCompatActivity {
             m.text = text != null ? text : "";
             m.title = (title != null && title.trim().length() > 0) ? title.trim() : deriveTitle(m.text);
             m.pinned = false;
+            m.favorite = false;
             m.createdAt = System.currentTimeMillis();
             return m;
         }
@@ -329,6 +427,7 @@ public class MainActivity extends AppCompatActivity {
                 m.title = deriveTitle(m.text);
             }
             m.pinned = obj.optBoolean("pinned", false);
+            m.favorite = obj.optBoolean("favorite", false);
             m.createdAt = obj.optLong("createdAt", System.currentTimeMillis());
             return m;
         }
@@ -339,6 +438,7 @@ public class MainActivity extends AppCompatActivity {
                 o.put("text", text);
                 o.put("title", title != null ? title : deriveTitle(text));
                 o.put("pinned", pinned);
+                o.put("favorite", favorite);
                 o.put("createdAt", createdAt);
             } catch (JSONException ignored) { }
             return o;

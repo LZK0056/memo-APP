@@ -30,8 +30,18 @@
     <string name="action_share">分享</string>
     <string name="action_favorite">收藏</string>
     <string name="action_delete">删除</string>
-    <string name="action_lock">上锁</string>
-    <string name="action_unlock">解锁</string>
+    <string name="action_lock">加密</string>
+    <string name="action_unlock">解密</string>
     <string name="share_title">分享备忘录</string>
     <string name="toast_cannot_favorite_in_create">保存后才能收藏</string>
+    <string name="favorites_title">收藏夹</string>
+    <string name="no_favorites_hint">还没有收藏的备忘</string>
+    <string name="fav_add">收藏</string>
+    <string name="fav_remove">取消收藏</string>
+    <string name="lock_set_title">设置密码</string>
+    <string name="lock_set_msg">请输入密码</string>
+    <string name="lock_set_confirm_msg">请再次输入密码确认</string>
+    <string name="lock_wrong_pwd">密码不正确</string>
+    <string name="lock_enter_pwd">请输入密码解锁</string>
+    <string name="lock_changed">密码已更新</string>
 </resources>
