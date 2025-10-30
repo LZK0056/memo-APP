@@ -645,9 +645,9 @@ public class MainActivity extends AppCompatActivity {
             long tb = sortByCreated ? b.createdAt : (b.updatedAt > 0 ? b.updatedAt : b.createdAt);
             return Long.compare(tb, ta);
         });
-        // 收藏夹按钮显示/隐藏
+        // 收藏夹按钮始终显示
         if (btnFavorites != null) {
-            btnFavorites.setVisibility(visibleFavorites.isEmpty() ? View.GONE : View.VISIBLE);
+            btnFavorites.setVisibility(View.VISIBLE);
         }
         // 收藏夹列表在主页不显示
         if (listViewFavorites != null) {

@@ -29,6 +29,7 @@ public class FavoritesActivity extends AppCompatActivity {
     private static final String KEY_MEMOS_JSON = "memos_json";
 
     private ListView listView;
+    private TextView tvEmptyFav;
     private ArrayAdapter<Memo> adapter;
     private final List<Memo> favorites = new ArrayList<>();
     private ActivityResultLauncher<Intent> editLauncher;
@@ -40,6 +41,7 @@ public class FavoritesActivity extends AppCompatActivity {
         setContentView(R.layout.activity_favorites);
 
         listView = findViewById(R.id.listViewFavs);
+        tvEmptyFav = findViewById(R.id.tvEmptyFav);
         View back = findViewById(R.id.btnBackFav);
         if (back != null) back.setOnClickListener(v -> finish());
 
@@ -160,10 +162,20 @@ public class FavoritesActivity extends AppCompatActivity {
                     if (m.favorite) favorites.add(m);
                 }
             }
+            updateEmptyState();
             adapter.notifyDataSetChanged();
         } catch (JSONException e) {
             favorites.clear();
+            updateEmptyState();
             adapter.notifyDataSetChanged();
+        }
+    }
+
+    private void updateEmptyState() {
+        if (tvEmptyFav != null) {
+            boolean isEmpty = favorites.isEmpty();
+            tvEmptyFav.setVisibility(isEmpty ? View.VISIBLE : View.GONE);
+            listView.setVisibility(isEmpty ? View.GONE : View.VISIBLE);
         }
     }
 

@@ -7,6 +7,7 @@
     <string name="title_hint">输入标题（可选）</string>
     <string name="empty_hint">还没有备忘录，点击右下角添加</string>
     <string name="empty_center_hint">请添加备忘录</string>
+    <string name="empty_favorites_hint">请添加收藏</string>
     <string name="save">保存</string>
     <string name="cancel">取消</string>
     <string name="ok">确定</string>
