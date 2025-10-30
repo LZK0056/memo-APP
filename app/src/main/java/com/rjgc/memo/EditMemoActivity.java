@@ -350,27 +350,31 @@ public class EditMemoActivity extends AppCompatActivity {
     }
 
     private void toggleLock() {
-        if (mode == MODE_CREATE) {
-            if (!hasPassword()) { promptSetPassword(); }
-            // 记录期望加密状态，保存后由首页持久化
-            desiredLocked = !desiredLocked;
-            applyLockState();
-            updateBottomLabels();
-            updateTopStatus(etContent.getText() != null ? etContent.getText().length() : 0);
-            return;
-        }
+        // 如果没有设置全局密码，弹出设置密码对话框
         if (!hasPassword()) {
             promptSetPassword();
             return;
         }
-        boolean locked = isLocked();
-        if (locked) {
-            // 解锁不再要求再次输入密码
-            onUnlockSuccess();
-        } else {
-            setLocked(true);
+        
+        // 已经有密码，直接切换加密状态
+        if (mode == MODE_CREATE) {
+            // 创建模式：切换期望加密状态
+            desiredLocked = !desiredLocked;
             applyLockState();
-            notifyLockStateChanged();
+            updateBottomLabels();
+            updateTopStatus(etContent.getText() != null ? etContent.getText().length() : 0);
+        } else {
+            // 编辑模式：切换实际加密状态
+            boolean locked = isLocked();
+            if (locked) {
+                // 解锁
+                onUnlockSuccess();
+            } else {
+                // 加密
+                setLocked(true);
+                applyLockState();
+                notifyLockStateChanged();
+            }
         }
     }
 
@@ -402,23 +406,18 @@ public class EditMemoActivity extends AppCompatActivity {
 
     private boolean hasPassword() {
         SharedPreferences sp = getSharedPreferences("memo_lock", MODE_PRIVATE);
-        String memoPwd = sp.getString(lockKey("pwd"), "");
         String global = sp.getString("global_lock_pwd", "");
-        return !TextUtils.isEmpty(memoPwd) || !TextUtils.isEmpty(global);
+        return !TextUtils.isEmpty(global);
     }
 
     private void setPassword(String pwd) {
         SharedPreferences sp = getSharedPreferences("memo_lock", MODE_PRIVATE);
-        sp.edit().putString(lockKey("pwd"), pwd).apply();
+        sp.edit().putString("global_lock_pwd", pwd).apply();
     }
 
     private String getPassword() {
         SharedPreferences sp = getSharedPreferences("memo_lock", MODE_PRIVATE);
-        String pwd = sp.getString(lockKey("pwd"), "");
-        if (TextUtils.isEmpty(pwd)) {
-            pwd = sp.getString("global_lock_pwd", "");
-        }
-        return pwd;
+        return sp.getString("global_lock_pwd", "");
     }
 
     private interface PwdCallback { void onOk(); }
@@ -427,24 +426,33 @@ public class EditMemoActivity extends AppCompatActivity {
         final EditText input1 = new EditText(this);
         input1.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         new AlertDialog.Builder(this)
-            .setTitle(R.string.lock_set_title)
-            .setMessage(R.string.lock_set_msg)
+            .setTitle(R.string.settings_set_pwd)
+            .setMessage("设置全局加密密码")
             .setView(input1)
             .setPositiveButton(R.string.ok, (d, w) -> {
                 String p1 = input1.getText() != null ? input1.getText().toString() : "";
+                if (TextUtils.isEmpty(p1)) {
+                    Toast.makeText(this, "密码不能为空", Toast.LENGTH_SHORT).show();
+                    return;
+                }
                 final EditText input2 = new EditText(this);
                 input2.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
                 new AlertDialog.Builder(this)
-                    .setTitle(R.string.lock_set_title)
-                    .setMessage(R.string.lock_set_confirm_msg)
+                    .setTitle(R.string.settings_set_pwd)
+                    .setMessage(R.string.settings_pwd_new_confirm)
                     .setView(input2)
                     .setPositiveButton(R.string.ok, (d2, w2) -> {
                         String p2 = input2.getText() != null ? input2.getText().toString() : "";
                         if (TextUtils.equals(p1, p2) && !TextUtils.isEmpty(p2)) {
+                            // 设置全局密码
                             setPassword(p2);
+                            Toast.makeText(this, R.string.settings_pwd_set_success, Toast.LENGTH_SHORT).show();
+                            
+                            // 自动加密当前备忘录
                             if (mode == MODE_EDIT) {
                                 setLocked(true);
                                 applyLockState();
+                                notifyLockStateChanged();
                             } else {
                                 desiredLocked = true;
                                 applyLockState();
@@ -452,7 +460,7 @@ public class EditMemoActivity extends AppCompatActivity {
                                 updateTopStatus(etContent.getText() != null ? etContent.getText().length() : 0);
                             }
                         } else {
-                            Toast.makeText(this, R.string.lock_wrong_pwd, Toast.LENGTH_SHORT).show();
+                            Toast.makeText(this, "两次密码不一致", Toast.LENGTH_SHORT).show();
                         }
                     })
                     .setNegativeButton(R.string.cancel, null)

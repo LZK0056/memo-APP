@@ -449,9 +449,8 @@ public class MainActivity extends AppCompatActivity {
                 .setPositiveButton(R.string.ok, (d, w) -> {
                     String p = input.getText() != null ? input.getText().toString() : "";
                     SharedPreferences sp = getSharedPreferences("memo_lock", MODE_PRIVATE);
-                    String saved = sp.getString(lockKey(memoKey, "pwd"), "");
                     String global = sp.getString("global_lock_pwd", "");
-                    if (p.equals(saved) || (!global.isEmpty() && p.equals(global))) {
+                    if (!global.isEmpty() && p.equals(global)) {
                         onOk.run();
                     } else {
                         Toast.makeText(this, R.string.lock_wrong_pwd, Toast.LENGTH_SHORT).show();
