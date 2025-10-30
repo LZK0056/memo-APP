@@ -43,6 +43,7 @@ public class MainActivity extends AppCompatActivity {
     private ListView listView;
     private EditText etSearch;
     private FloatingActionButton fabAdd;
+    private int fabBaseBottomMargin;
     private ArrayAdapter<Memo> adapter;
     private final List<Memo> allMemos = new ArrayList<>();
     private final List<Memo> visibleMemos = new ArrayList<>();
@@ -53,15 +54,26 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_main);
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
-            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
-            return insets;
-        });
 
         listView = findViewById(R.id.listViewMemos);
         etSearch = findViewById(R.id.etSearch);
         fabAdd = findViewById(R.id.fabAdd);
+        ViewGroup.MarginLayoutParams fabLayoutParams = (ViewGroup.MarginLayoutParams) fabAdd.getLayoutParams();
+        fabBaseBottomMargin = fabLayoutParams.bottomMargin;
+
+        View root = findViewById(R.id.main);
+        ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
+            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            Insets imeInsets = insets.getInsets(WindowInsetsCompat.Type.ime());
+            int bottomInset = Math.max(systemBars.bottom, imeInsets.bottom);
+
+            v.setPadding(systemBars.left, systemBars.top, systemBars.right, 0);
+
+            ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) fabAdd.getLayoutParams();
+            lp.bottomMargin = fabBaseBottomMargin + bottomInset;
+            fabAdd.setLayoutParams(lp);
+            return insets;
+        });
 
         setupActivityResult();
         setupList();
