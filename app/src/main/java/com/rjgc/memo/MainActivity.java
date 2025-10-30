@@ -93,6 +93,13 @@ public class MainActivity extends AppCompatActivity {
                 startActivity(i);
             });
         }
+        TextView tvSettings = findViewById(R.id.tvSettings);
+        if (tvSettings != null) {
+            tvSettings.setOnClickListener(v -> {
+                Intent i = new Intent(this, SettingsActivity.class);
+                startActivity(i);
+            });
+        }
 
         etSearch.addTextChangedListener(new TextWatcher() {
             @Override
@@ -404,7 +411,8 @@ public class MainActivity extends AppCompatActivity {
                     String p = input.getText() != null ? input.getText().toString() : "";
                     SharedPreferences sp = getSharedPreferences("memo_lock", MODE_PRIVATE);
                     String saved = sp.getString(lockKey(memoKey, "pwd"), "");
-                    if (p.equals(saved)) {
+                    String global = sp.getString("global_lock_pwd", "");
+                    if (p.equals(saved) || (!global.isEmpty() && p.equals(global))) {
                         onOk.run();
                     } else {
                         Toast.makeText(this, R.string.lock_wrong_pwd, Toast.LENGTH_SHORT).show();

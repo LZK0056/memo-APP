@@ -47,4 +47,16 @@
     <string name="lock_enter_pwd">请输入密码解锁</string>
     <string name="lock_changed">密码已更新</string>
     <string name="all_memos_title">全部备忘</string>
+    <string name="settings">设置</string>
+    <string name="settings_title">设置</string>
+    <string name="settings_set_pwd">设置密码</string>
+    <string name="settings_change_pwd">修改密码</string>
+    <string name="settings_unify_pwd">统一所有密码</string>
+    <string name="settings_pwd_current">请输入当前密码</string>
+    <string name="settings_pwd_new">请输入新密码</string>
+    <string name="settings_pwd_new_confirm">请再次输入新密码</string>
+    <string name="settings_pwd_set_success">密码已设置</string>
+    <string name="settings_pwd_change_success">密码已修改</string>
+    <string name="settings_unify_success">已将所有备忘的密码统一</string>
+    <string name="settings_pwd_incorrect">当前密码不正确</string>
 </resources>

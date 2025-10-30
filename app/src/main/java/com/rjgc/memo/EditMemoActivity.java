@@ -362,7 +362,9 @@ public class EditMemoActivity extends AppCompatActivity {
 
     private boolean hasPassword() {
         SharedPreferences sp = getSharedPreferences("memo_lock", MODE_PRIVATE);
-        return !TextUtils.isEmpty(sp.getString(lockKey("pwd"), ""));
+        String memoPwd = sp.getString(lockKey("pwd"), "");
+        String global = sp.getString("global_lock_pwd", "");
+        return !TextUtils.isEmpty(memoPwd) || !TextUtils.isEmpty(global);
     }
 
     private void setPassword(String pwd) {
@@ -372,7 +374,11 @@ public class EditMemoActivity extends AppCompatActivity {
 
     private String getPassword() {
         SharedPreferences sp = getSharedPreferences("memo_lock", MODE_PRIVATE);
-        return sp.getString(lockKey("pwd"), "");
+        String pwd = sp.getString(lockKey("pwd"), "");
+        if (TextUtils.isEmpty(pwd)) {
+            pwd = sp.getString("global_lock_pwd", "");
+        }
+        return pwd;
     }
 
     private interface PwdCallback { void onOk(); }
