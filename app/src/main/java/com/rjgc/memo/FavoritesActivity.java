@@ -194,20 +194,12 @@ public class FavoritesActivity extends AppCompatActivity {
 
     private void showItemMenuFavorite(int position) {
         Memo item = favorites.get(position);
-        String[] actions = item.pinned
-                ? new String[]{ getString(R.string.menu_edit), getString(R.string.unpin), item.favorite ? getString(R.string.menu_unfavorite) : getString(R.string.menu_favorite), getString(R.string.menu_delete) }
-                : new String[]{ getString(R.string.menu_edit), getString(R.string.pin), item.favorite ? getString(R.string.menu_unfavorite) : getString(R.string.menu_favorite), getString(R.string.menu_delete) };
+        String[] actions = new String[]{ getString(R.string.menu_edit), item.favorite ? getString(R.string.menu_unfavorite) : getString(R.string.menu_favorite), getString(R.string.menu_delete) };
         new androidx.appcompat.app.AlertDialog.Builder(this)
                 .setItems(actions, (dialog, which) -> {
                     String action = actions[which];
                     if (action.equals(getString(R.string.menu_edit))) {
                         launchEditWithSession(item, position, false);
-                    } else if (action.equals(getString(R.string.pin))) {
-                        setFieldInStorage(item.createdAt, "pinned", true);
-                        loadFavorites();
-                    } else if (action.equals(getString(R.string.unpin))) {
-                        setFieldInStorage(item.createdAt, "pinned", false);
-                        loadFavorites();
                     } else if (action.equals(getString(R.string.menu_favorite))) {
                         setFieldInStorage(item.createdAt, "favorite", true);
                         loadFavorites();

@@ -49,6 +49,7 @@
     <string name="lock_changed">密码已更新</string>
     <string name="all_memos_title">全部备忘</string>
     <string name="settings">设置</string>
+    <string name="favorites">收藏</string>
     <string name="settings_title">设置</string>
     <string name="settings_set_pwd">设置密码</string>
     <string name="settings_change_pwd">修改密码</string>

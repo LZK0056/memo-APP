@@ -45,7 +45,7 @@ public class MainActivity extends AppCompatActivity {
 
     private ListView listView;
     private ListView listViewFavorites;
-    private TextView tvFavoritesTitle;
+    private View btnFavorites;
     private TextView tvEmpty;
     private EditText etSearch;
     private FloatingActionButton fabAdd;
@@ -65,7 +65,7 @@ public class MainActivity extends AppCompatActivity {
 
         listView = findViewById(R.id.listViewMemos);
         listViewFavorites = findViewById(R.id.listViewFavorites);
-        tvFavoritesTitle = findViewById(R.id.tvFavoritesTitle);
+        btnFavorites = findViewById(R.id.btnFavorites);
         etSearch = findViewById(R.id.etSearch);
         fabAdd = findViewById(R.id.fabAdd);
         tvEmpty = findViewById(R.id.tvEmpty);
@@ -92,15 +92,15 @@ public class MainActivity extends AppCompatActivity {
 
         fabAdd.setOnClickListener(v -> launchCreate());
 
-        if (tvFavoritesTitle != null) {
-            tvFavoritesTitle.setOnClickListener(v -> {
+        if (btnFavorites != null) {
+            btnFavorites.setOnClickListener(v -> {
                 Intent i = new Intent(this, FavoritesActivity.class);
                 startActivity(i);
             });
         }
-        TextView tvSettings = findViewById(R.id.tvSettings);
-        if (tvSettings != null) {
-            tvSettings.setOnClickListener(v -> {
+        View btnSettings = findViewById(R.id.btnSettings);
+        if (btnSettings != null) {
+            btnSettings.setOnClickListener(v -> {
                 Intent i = new Intent(this, SettingsActivity.class);
                 startActivity(i);
             });
@@ -248,6 +248,21 @@ public class MainActivity extends AppCompatActivity {
                     }
                     if (tvTime != null) {
                         tvTime.setText(formatTime(item.updatedAt > 0 ? item.updatedAt : item.createdAt));
+                    }
+                    MaterialCardView card = view.findViewById(R.id.card);
+                    if (card != null) {
+                        int primary = MaterialColors.getColor(card, com.google.android.material.R.attr.colorPrimary);
+                        int outline = MaterialColors.getColor(card, com.google.android.material.R.attr.colorOutline);
+                        float density = card.getResources().getDisplayMetrics().density;
+                        if (item.pinned) {
+                            card.setStrokeWidth((int)(2 * density));
+                            card.setStrokeColor(primary);
+                            card.setCardElevation(4 * density);
+                        } else {
+                            card.setStrokeWidth(0);
+                            card.setStrokeColor(outline);
+                            card.setCardElevation(2 * density);
+                        }
                     }
                 }
                 return view;
@@ -504,22 +519,12 @@ public class MainActivity extends AppCompatActivity {
 
     private void showItemMenuFavorite(int position) {
         Memo item = visibleFavorites.get(position);
-        String[] actions = item.pinned
-                ? new String[]{ getString(R.string.menu_edit), getString(R.string.unpin), item.favorite ? getString(R.string.menu_unfavorite) : getString(R.string.menu_favorite), getString(R.string.menu_delete) }
-                : new String[]{ getString(R.string.menu_edit), getString(R.string.pin), item.favorite ? getString(R.string.menu_unfavorite) : getString(R.string.menu_favorite), getString(R.string.menu_delete) };
+        String[] actions = new String[]{ getString(R.string.menu_edit), item.favorite ? getString(R.string.menu_unfavorite) : getString(R.string.menu_favorite), getString(R.string.menu_delete) };
         new AlertDialog.Builder(this)
                 .setItems(actions, (dialog, which) -> {
                     String action = actions[which];
                     if (action.equals(getString(R.string.menu_edit))) {
                         launchEditFavorite(position);
-                    } else if (action.equals(getString(R.string.pin))) {
-                        item.pinned = true;
-                        saveMemos();
-                        refreshVisible();
-                    } else if (action.equals(getString(R.string.unpin))) {
-                        item.pinned = false;
-                        saveMemos();
-                        refreshVisible();
                     } else if (action.equals(getString(R.string.menu_favorite))) {
                         setFavorite(item, true);
                         saveMemos();
@@ -613,32 +618,35 @@ public class MainActivity extends AppCompatActivity {
                 match = title.contains(q) || body.contains(q);
             }
             if (match) {
+                // 所有备忘录都显示在主列表
+                visibleMemos.add(m);
+                // 收藏的备忘录同时也在收藏列表
                 if (m.favorite) {
                     visibleFavorites.add(m);
-                } else {
-                    visibleMemos.add(m);
                 }
             }
         }
-        // 置顶优先，其次按最后修改时间倒序
+        // 主列表：置顶优先，然后按修改时间倒序（收藏不影响排序）
         visibleMemos.sort((a, b) -> {
             if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
             long ta = a.updatedAt > 0 ? a.updatedAt : a.createdAt;
             long tb = b.updatedAt > 0 ? b.updatedAt : b.createdAt;
             return Long.compare(tb, ta);
         });
+        // 收藏列表：置顶优先，然后按修改时间倒序
         visibleFavorites.sort((a, b) -> {
             if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
             long ta = a.updatedAt > 0 ? a.updatedAt : a.createdAt;
             long tb = b.updatedAt > 0 ? b.updatedAt : b.createdAt;
             return Long.compare(tb, ta);
         });
-        // toggle favorites section visibility
-        if (tvFavoritesTitle != null) {
-            tvFavoritesTitle.setVisibility(visibleFavorites.isEmpty() ? View.GONE : View.VISIBLE);
+        // 收藏夹按钮显示/隐藏
+        if (btnFavorites != null) {
+            btnFavorites.setVisibility(visibleFavorites.isEmpty() ? View.GONE : View.VISIBLE);
         }
+        // 收藏夹列表在主页不显示
         if (listViewFavorites != null) {
-            listViewFavorites.setVisibility(visibleFavorites.isEmpty() ? View.GONE : View.VISIBLE);
+            listViewFavorites.setVisibility(View.GONE);
         }
         if (tvEmpty != null) {
             boolean showEmpty = allMemos.isEmpty();
