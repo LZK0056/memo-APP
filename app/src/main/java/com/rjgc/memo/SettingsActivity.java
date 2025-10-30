@@ -35,6 +35,15 @@ public class SettingsActivity extends AppCompatActivity {
         changePwd.setOnClickListener(v -> onChangePassword());
         TextView back = findViewById(R.id.btnBackSettings);
         if (back != null) back.setOnClickListener(v -> finish());
+
+        android.view.View topBar = findViewById(R.id.topBarSettings);
+        if (topBar != null) {
+            androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(topBar, (v, insets) -> {
+                androidx.core.graphics.Insets sb = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars());
+                v.setPadding(v.getPaddingLeft(), sb.top, v.getPaddingRight(), v.getPaddingBottom());
+                return insets;
+            });
+        }
     }
 
     private void onSetPassword() {

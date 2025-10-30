@@ -43,6 +43,15 @@ public class FavoritesActivity extends AppCompatActivity {
         View back = findViewById(R.id.btnBackFav);
         if (back != null) back.setOnClickListener(v -> finish());
 
+        android.view.View topBar = findViewById(R.id.topBarFav);
+        if (topBar != null) {
+            androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(topBar, (v, insets) -> {
+                androidx.core.graphics.Insets sb = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars());
+                v.setPadding(v.getPaddingLeft(), sb.top, v.getPaddingRight(), v.getPaddingBottom());
+                return insets;
+            });
+        }
+
         adapter = new ArrayAdapter<Memo>(this, 0, favorites) {
             @Override
             public View getView(int position, View convertView, ViewGroup parent) {

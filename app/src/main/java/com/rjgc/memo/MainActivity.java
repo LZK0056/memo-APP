@@ -43,6 +43,7 @@ public class MainActivity extends AppCompatActivity {
     private ListView listView;
     private ListView listViewFavorites;
     private TextView tvFavoritesTitle;
+    private TextView tvEmpty;
     private EditText etSearch;
     private FloatingActionButton fabAdd;
     private int fabBaseBottomMargin;
@@ -64,6 +65,7 @@ public class MainActivity extends AppCompatActivity {
         tvFavoritesTitle = findViewById(R.id.tvFavoritesTitle);
         etSearch = findViewById(R.id.etSearch);
         fabAdd = findViewById(R.id.fabAdd);
+        tvEmpty = findViewById(R.id.tvEmpty);
         ViewGroup.MarginLayoutParams fabLayoutParams = (ViewGroup.MarginLayoutParams) fabAdd.getLayoutParams();
         fabBaseBottomMargin = fabLayoutParams.bottomMargin;
 
@@ -592,6 +594,10 @@ public class MainActivity extends AppCompatActivity {
         }
         if (listViewFavorites != null) {
             listViewFavorites.setVisibility(visibleFavorites.isEmpty() ? View.GONE : View.VISIBLE);
+        }
+        if (tvEmpty != null) {
+            boolean showEmpty = allMemos.isEmpty();
+            tvEmpty.setVisibility(showEmpty ? View.VISIBLE : View.GONE);
         }
         adapter.notifyDataSetChanged();
         favAdapter.notifyDataSetChanged();
