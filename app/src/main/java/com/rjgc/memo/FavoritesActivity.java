@@ -38,9 +38,10 @@ public class FavoritesActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_favorites);
-        setTitle(R.string.favorites_title);
 
         listView = findViewById(R.id.listViewFavs);
+        View back = findViewById(R.id.btnBackFav);
+        if (back != null) back.setOnClickListener(v -> finish());
 
         adapter = new ArrayAdapter<Memo>(this, 0, favorites) {
             @Override

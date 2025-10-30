@@ -44,4 +44,5 @@
     <string name="lock_wrong_pwd">密码不正确</string>
     <string name="lock_enter_pwd">请输入密码解锁</string>
     <string name="lock_changed">密码已更新</string>
+    <string name="all_memos_title">全部备忘</string>
 </resources>
