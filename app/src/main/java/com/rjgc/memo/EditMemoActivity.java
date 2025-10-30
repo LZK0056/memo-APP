@@ -37,6 +37,7 @@ public class EditMemoActivity extends AppCompatActivity {
     public static final String RESULT_ACTION = "result_action";
     public static final String RESULT_MEMO_KEY = "result_memo_key";
     public static final String RESULT_FAVORITE = "result_favorite";
+    public static final String RESULT_LOCKED = "result_locked";
     public static final String ACTION_DELETE = "delete";
     public static final String ACTION_TOGGLE_FAVORITE = "toggle_favorite";
     public static final String ACTION_LOCK_STATE_CHANGED = "lock_state_changed";
@@ -56,6 +57,7 @@ public class EditMemoActivity extends AppCompatActivity {
     private TextView tvLockLabel;
     private boolean currentFavorite = false;
     private boolean desiredFavorite = false;
+    private boolean desiredLocked = false;
 	private int mode = MODE_CREATE;
 	private int position = -1;
 	private String memoKey = "new";
@@ -168,6 +170,7 @@ public class EditMemoActivity extends AppCompatActivity {
 		data.putExtra(RESULT_POSITION, position);
         data.putExtra(RESULT_MEMO_KEY, memoKey);
         data.putExtra(RESULT_FAVORITE, desiredFavorite);
+        data.putExtra(RESULT_LOCKED, (mode == MODE_EDIT) ? isLocked() : desiredLocked);
 		setResult(RESULT_OK, data);
 		clearDraft();
 		finish();
@@ -320,6 +323,15 @@ public class EditMemoActivity extends AppCompatActivity {
     }
 
     private void toggleLock() {
+        if (mode == MODE_CREATE) {
+            if (!hasPassword()) { promptSetPassword(); }
+            // 记录期望加密状态，保存后由首页持久化
+            desiredLocked = !desiredLocked;
+            applyLockState();
+            updateBottomLabels();
+            updateTopStatus(etContent.getText() != null ? etContent.getText().length() : 0);
+            return;
+        }
         if (!hasPassword()) {
             promptSetPassword();
             return;
@@ -337,8 +349,9 @@ public class EditMemoActivity extends AppCompatActivity {
 
     private void applyLockState() {
         boolean locked = isLocked();
+        boolean showLocked = (mode == MODE_EDIT) ? locked : desiredLocked;
         if (btnLock != null) {
-            btnLock.setText(locked ? "🔓" : "🔒");
+            btnLock.setText(showLocked ? "🔓" : "🔒");
         }
         // 已锁的备忘录仍可直接编辑，不改变可编辑性
         etContent.setEnabled(true);
@@ -402,8 +415,15 @@ public class EditMemoActivity extends AppCompatActivity {
                         String p2 = input2.getText() != null ? input2.getText().toString() : "";
                         if (TextUtils.equals(p1, p2) && !TextUtils.isEmpty(p2)) {
                             setPassword(p2);
-                            setLocked(true);
-                            applyLockState();
+                            if (mode == MODE_EDIT) {
+                                setLocked(true);
+                                applyLockState();
+                            } else {
+                                desiredLocked = true;
+                                applyLockState();
+                                updateBottomLabels();
+                                updateTopStatus(etContent.getText() != null ? etContent.getText().length() : 0);
+                            }
                         } else {
                             Toast.makeText(this, R.string.lock_wrong_pwd, Toast.LENGTH_SHORT).show();
                         }
@@ -466,7 +486,8 @@ public class EditMemoActivity extends AppCompatActivity {
         if (tvShareLabel != null) tvShareLabel.setText(getString(R.string.action_share));
         if (tvDeleteLabel != null) tvDeleteLabel.setText(getString(R.string.action_delete));
         if (tvFavoriteLabel != null) tvFavoriteLabel.setText(desiredFavorite ? getString(R.string.fav_remove) : getString(R.string.fav_add));
-        if (tvLockLabel != null) tvLockLabel.setText(isLocked() ? getString(R.string.action_unlock) : getString(R.string.action_lock));
+        boolean showLocked = (mode == MODE_EDIT) ? isLocked() : desiredLocked;
+        if (tvLockLabel != null) tvLockLabel.setText(showLocked ? getString(R.string.action_unlock) : getString(R.string.action_lock));
     }
 
     private void loadCurrentFavorite() {
@@ -517,7 +538,8 @@ public class EditMemoActivity extends AppCompatActivity {
     private void updateTopStatus(int contentLength) {
         if (tvCount == null) return;
         String fav = desiredFavorite ? "★" : "☆";
-        String lock = isLocked() ? "🔒" : "🔓";
+        boolean showLocked = (mode == MODE_EDIT) ? isLocked() : desiredLocked;
+        String lock = showLocked ? "🔒" : "🔓";
         try {
             tvCount.setText(fav + "  " + lock + "  " + getString(R.string.char_count, contentLength));
         } catch (Exception ignored) {

@@ -336,6 +336,8 @@ public class MainActivity extends AppCompatActivity {
                 String title = data.getStringExtra(EditMemoActivity.RESULT_TITLE);
                 boolean hasFavoriteExtra = data.hasExtra(EditMemoActivity.RESULT_FAVORITE);
                 boolean favExtra = data.getBooleanExtra(EditMemoActivity.RESULT_FAVORITE, false);
+                boolean hasLockedExtra = data.hasExtra(EditMemoActivity.RESULT_LOCKED);
+                boolean lockedExtra = data.getBooleanExtra(EditMemoActivity.RESULT_LOCKED, false);
                 if (text != null) {
                     Memo target = targetByKey != null
                             ? targetByKey
@@ -344,10 +346,18 @@ public class MainActivity extends AppCompatActivity {
                         target.text = text;
                         target.title = title != null ? title : deriveTitle(text);
                         if (hasFavoriteExtra) target.favorite = favExtra;
+                        if (hasLockedExtra) {
+                            SharedPreferences sp = getSharedPreferences("memo_lock", MODE_PRIVATE);
+                            sp.edit().putBoolean(lockKey(String.valueOf(target.createdAt), "locked"), lockedExtra).apply();
+                        }
                     } else {
                         Memo created = Memo.create(title, text);
                         if (hasFavoriteExtra) created.favorite = favExtra;
                         allMemos.add(created);
+                        if (hasLockedExtra && lockedExtra) {
+                            SharedPreferences sp = getSharedPreferences("memo_lock", MODE_PRIVATE);
+                            sp.edit().putBoolean(lockKey(String.valueOf(created.createdAt), "locked"), true).apply();
+                        }
                     }
                     saveMemos();
                     if (memoKey != null) syncMemoFromStorage(memoKey);
@@ -498,12 +508,22 @@ public class MainActivity extends AppCompatActivity {
                         saveMemos();
                         refreshVisible();
                     } else if (action.equals(getString(R.string.menu_delete))) {
-                        // remove from allMemos by reference and refresh
-                        allMemos.remove(item);
-                        saveMemos();
-                        refreshVisible();
+                        confirmDeleteFromFavorites(item);
                     }
                 })
+                .show();
+    }
+
+    private void confirmDeleteFromFavorites(Memo item) {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.delete_confirm_title)
+                .setMessage(R.string.delete_confirm_msg)
+                .setPositiveButton(R.string.ok, (d, w) -> {
+                    allMemos.remove(item);
+                    saveMemos();
+                    refreshVisible();
+                })
+                .setNegativeButton(R.string.cancel, null)
                 .show();
     }
 
