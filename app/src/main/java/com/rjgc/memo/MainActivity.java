@@ -292,7 +292,12 @@ public class MainActivity extends AppCompatActivity {
 
     private void launchEdit(int position) {
         Memo target = visibleMemos.get(position);
-        launchEditWithSession(target, position, false);
+        // 检查是否加密，需要先验证密码
+        if (isLocked(target)) {
+            promptEnterPassword(String.valueOf(target.createdAt), () -> launchEditWithSession(target, position, true));
+        } else {
+            launchEditWithSession(target, position, false);
+        }
     }
 
     private void launchEditWithSession(Memo target, int position, boolean sessionUnlocked) {
@@ -308,13 +313,12 @@ public class MainActivity extends AppCompatActivity {
 
     private void launchEditFavorite(int position) {
         Memo target = visibleFavorites.get(position);
-        Intent intent = new Intent(this, EditMemoActivity.class);
-        intent.putExtra(EditMemoActivity.EXTRA_MODE, EditMemoActivity.MODE_EDIT);
-        intent.putExtra(EditMemoActivity.EXTRA_POSITION, findVisibleIndex(target));
-        intent.putExtra(EditMemoActivity.EXTRA_TEXT, target.text);
-        intent.putExtra(EditMemoActivity.EXTRA_TITLE, target.title);
-        intent.putExtra(EditMemoActivity.EXTRA_MEMO_KEY, String.valueOf(target.createdAt));
-        editLauncher.launch(intent);
+        // 检查是否加密，需要先验证密码
+        if (isLocked(target)) {
+            promptEnterPassword(String.valueOf(target.createdAt), () -> launchEditWithSession(target, findVisibleIndex(target), true));
+        } else {
+            launchEditWithSession(target, findVisibleIndex(target), false);
+        }
     }
 
     private int findVisibleIndex(Memo target) {

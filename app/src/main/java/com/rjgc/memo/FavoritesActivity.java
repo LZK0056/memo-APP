@@ -154,7 +154,12 @@ public class FavoritesActivity extends AppCompatActivity {
 
     private void launchEdit(int position) {
         Memo target = favorites.get(position);
-        launchEditWithSession(target, position, false);
+        // 检查是否加密，需要先验证密码
+        if (isLocked(target)) {
+            promptEnterPassword(String.valueOf(target.createdAt), () -> launchEditWithSession(target, position, true));
+        } else {
+            launchEditWithSession(target, position, false);
+        }
     }
 
     private void launchEditWithSession(Memo target, int position, boolean sessionUnlocked) {
@@ -245,7 +250,7 @@ public class FavoritesActivity extends AppCompatActivity {
                 .setItems(actions, (dialog, which) -> {
                     String action = actions[which];
                     if (action.equals(getString(R.string.menu_edit))) {
-                        launchEditWithSession(item, position, false);
+                        launchEdit(position);
                     } else if (action.equals(getString(R.string.pin))) {
                         setFieldInStorage(item.createdAt, "pinned", true);
                         loadFavorites();
