@@ -33,12 +33,19 @@ public class EditMemoActivity extends AppCompatActivity {
 	public static final String RESULT_TEXT = "result_text";
 	public static final String RESULT_TITLE = "result_title";
 	public static final String RESULT_POSITION = "result_position";
+    public static final String RESULT_ACTION = "result_action";
+    public static final String ACTION_DELETE = "delete";
+    public static final String ACTION_TOGGLE_PIN = "toggle_pin";
 
     private EditText etContent;
     private EditText etTitle;
     private TextView tvCount;
     private TextView actionLeft;
     private TextView actionRight;
+    private TextView btnShare;
+    private TextView btnFavorite;
+    private TextView btnDelete;
+    private TextView btnLock;
 	private int mode = MODE_CREATE;
 	private int position = -1;
 	private String memoKey = "new";
@@ -54,18 +61,24 @@ public class EditMemoActivity extends AppCompatActivity {
 	protected void onCreate(Bundle savedInstanceState) {
 		super.onCreate(savedInstanceState);
 		EdgeToEdge.enable(this);
-		setContentView(R.layout.activity_edit_memo);
-		ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.rootEdit), (v, insets) -> {
-			Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-			v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
-			return insets;
-		});
+        setContentView(R.layout.activity_edit_memo);
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.rootEdit), (v, insets) -> {
+            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            Insets imeInsets = insets.getInsets(WindowInsetsCompat.Type.ime());
+            int bottomInset = Math.max(systemBars.bottom, imeInsets.bottom);
+            v.setPadding(systemBars.left, systemBars.top, systemBars.right, bottomInset);
+            return insets;
+        });
 
 		etContent = findViewById(R.id.etMemoContent);
 		etTitle = findViewById(R.id.etMemoTitle);
         tvCount = findViewById(R.id.tvCenter);
         actionLeft = findViewById(R.id.actionLeft);
         actionRight = findViewById(R.id.actionRight);
+        btnShare = findViewById(R.id.btnShare);
+        btnFavorite = findViewById(R.id.btnFavorite);
+        btnDelete = findViewById(R.id.btnDelete);
+        btnLock = findViewById(R.id.btnLock);
 
 		Intent intent = getIntent();
 		mode = intent.getIntExtra(EXTRA_MODE, MODE_CREATE);
@@ -224,6 +237,92 @@ public class EditMemoActivity extends AppCompatActivity {
             actionLeft.setText(getString(R.string.symbol_back));
             actionLeft.setContentDescription(getString(R.string.cd_back));
         }
+
+        if (btnShare != null) {
+            btnShare.setOnClickListener(v -> shareContent());
+        }
+        if (btnFavorite != null) {
+            btnFavorite.setOnClickListener(v -> onToggleFavorite());
+        }
+        if (btnDelete != null) {
+            btnDelete.setOnClickListener(v -> confirmDelete());
+        }
+        if (btnLock != null) {
+            btnLock.setOnClickListener(v -> toggleLock());
+        }
+
+        applyLockState();
+    }
+
+    private void shareContent() {
+        String content = etContent.getText() != null ? etContent.getText().toString() : "";
+        String title = etTitle.getText() != null ? etTitle.getText().toString() : "";
+        if (content.isEmpty() && title.isEmpty()) {
+            Toast.makeText(this, R.string.input_hint, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Intent sendIntent = new Intent(Intent.ACTION_SEND);
+        sendIntent.setType("text/plain");
+        String text = title.isEmpty() ? content : (title + "\n" + content);
+        sendIntent.putExtra(Intent.EXTRA_TEXT, text);
+        startActivity(Intent.createChooser(sendIntent, getString(R.string.share_title)));
+    }
+
+    private void onToggleFavorite() {
+        if (mode != MODE_EDIT) {
+            Toast.makeText(this, R.string.toast_cannot_favorite_in_create, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Intent data = new Intent();
+        data.putExtra(RESULT_ACTION, ACTION_TOGGLE_PIN);
+        data.putExtra(RESULT_POSITION, position);
+        setResult(RESULT_OK, data);
+        finish();
+    }
+
+    private void confirmDelete() {
+        new AlertDialog.Builder(this)
+            .setTitle(R.string.delete_confirm_title)
+            .setMessage(R.string.delete_confirm_msg)
+            .setPositiveButton(R.string.ok, (d, w) -> {
+                Intent data = new Intent();
+                data.putExtra(RESULT_ACTION, ACTION_DELETE);
+                data.putExtra(RESULT_POSITION, position);
+                setResult(RESULT_OK, data);
+                clearDraft();
+                finish();
+            })
+            .setNegativeButton(R.string.cancel, null)
+            .show();
+    }
+
+    private void toggleLock() {
+        boolean locked = isLocked();
+        setLocked(!locked);
+        applyLockState();
+    }
+
+    private void applyLockState() {
+        boolean locked = isLocked();
+        if (btnLock != null) {
+            btnLock.setText(locked ? R.string.action_unlock : R.string.action_lock);
+        }
+        etContent.setEnabled(!locked);
+        etTitle.setEnabled(!locked);
+    }
+
+    private boolean isLocked() {
+        SharedPreferences sp = getSharedPreferences("memo_lock", MODE_PRIVATE);
+        return sp.getBoolean(lockKey(), false);
+    }
+
+    private void setLocked(boolean value) {
+        SharedPreferences sp = getSharedPreferences("memo_lock", MODE_PRIVATE);
+        sp.edit().putBoolean(lockKey(), value).apply();
+    }
+
+    private String lockKey() {
+        return "lock_" + (memoKey != null ? memoKey : "new");
     }
 }
 

@@ -173,9 +173,26 @@ public class MainActivity extends AppCompatActivity {
         editLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), (ActivityResult result) -> {
             if (result.getResultCode() == RESULT_OK && result.getData() != null) {
                 Intent data = result.getData();
+                String action = data.getStringExtra(EditMemoActivity.RESULT_ACTION);
+                int position = data.getIntExtra(EditMemoActivity.RESULT_POSITION, -1);
+
+                if (action != null && position >= 0 && position < visibleMemos.size()) {
+                    Memo target = visibleMemos.get(position);
+                    if (EditMemoActivity.ACTION_DELETE.equals(action)) {
+                        allMemos.remove(target);
+                        saveMemos();
+                        refreshVisible();
+                        return;
+                    } else if (EditMemoActivity.ACTION_TOGGLE_PIN.equals(action)) {
+                        target.pinned = !target.pinned;
+                        saveMemos();
+                        refreshVisible();
+                        return;
+                    }
+                }
+
                 String text = data.getStringExtra(EditMemoActivity.RESULT_TEXT);
                 String title = data.getStringExtra(EditMemoActivity.RESULT_TITLE);
-                int position = data.getIntExtra(EditMemoActivity.RESULT_POSITION, -1);
                 if (text != null) {
                     if (position >= 0 && position < visibleMemos.size()) {
                         // 编辑：更新实际对象

@@ -27,4 +27,11 @@
     <string name="cd_back">返回</string>
     <string name="cd_close">关闭</string>
     <string name="cd_save">保存</string>
+    <string name="action_share">分享</string>
+    <string name="action_favorite">收藏</string>
+    <string name="action_delete">删除</string>
+    <string name="action_lock">上锁</string>
+    <string name="action_unlock">解锁</string>
+    <string name="share_title">分享备忘录</string>
+    <string name="toast_cannot_favorite_in_create">保存后才能收藏</string>
 </resources>
