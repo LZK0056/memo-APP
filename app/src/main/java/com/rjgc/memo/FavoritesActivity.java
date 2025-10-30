@@ -61,6 +61,7 @@ public class FavoritesActivity extends AppCompatActivity {
                 }
                 TextView tvTitle = view.findViewById(R.id.tvTitle);
                 TextView tvSummary = view.findViewById(R.id.tvSummary);
+                TextView tvTime = view.findViewById(R.id.tvTime);
                 Memo item = getItem(position);
                 if (item != null) {
                     String content = item.text != null ? item.text : "";
@@ -76,9 +77,12 @@ public class FavoritesActivity extends AppCompatActivity {
                         computedTitle = first.trim();
                         summary = rest.trim();
                     }
-                    if (tvTitle != null) tvTitle.setText(computedTitle);
+                    boolean locked = isLocked(item);
+                    StringBuilder status = new StringBuilder();
+                    if (item.favorite) status.append("★ ");
+                    if (locked) status.append("🔐 ");
+                    if (tvTitle != null) tvTitle.setText(status.toString() + computedTitle);
                     if (tvSummary != null) {
-                        boolean locked = isLocked(item);
                         if (locked) {
                             tvSummary.setText("");
                             tvSummary.setVisibility(View.GONE);
@@ -86,6 +90,9 @@ public class FavoritesActivity extends AppCompatActivity {
                             tvSummary.setText(summary);
                             tvSummary.setVisibility(View.VISIBLE);
                         }
+                    }
+                    if (tvTime != null) {
+                        tvTime.setText(formatTime(item.updatedAt > 0 ? item.updatedAt : item.createdAt));
                     }
                 }
                 return view;
@@ -100,6 +107,10 @@ public class FavoritesActivity extends AppCompatActivity {
             } else {
                 launchEditWithSession(target, pos, false);
             }
+        });
+        listView.setOnItemLongClickListener((parent, v, pos, id) -> {
+            showItemMenuFavorite(pos);
+            return true;
         });
 
         setupActivityResult();
@@ -162,6 +173,7 @@ public class FavoritesActivity extends AppCompatActivity {
         boolean pinned;
         boolean favorite;
         long createdAt;
+        long updatedAt;
 
         static Memo fromJson(JSONObject obj) {
             Memo m = new Memo();
@@ -175,7 +187,90 @@ public class FavoritesActivity extends AppCompatActivity {
             m.pinned = obj.optBoolean("pinned", false);
             m.favorite = obj.optBoolean("favorite", false);
             m.createdAt = obj.optLong("createdAt", System.currentTimeMillis());
+            m.updatedAt = obj.optLong("updatedAt", m.createdAt);
             return m;
+        }
+    }
+
+    private void showItemMenuFavorite(int position) {
+        Memo item = favorites.get(position);
+        String[] actions = item.pinned
+                ? new String[]{ getString(R.string.menu_edit), getString(R.string.unpin), item.favorite ? getString(R.string.menu_unfavorite) : getString(R.string.menu_favorite), getString(R.string.menu_delete) }
+                : new String[]{ getString(R.string.menu_edit), getString(R.string.pin), item.favorite ? getString(R.string.menu_unfavorite) : getString(R.string.menu_favorite), getString(R.string.menu_delete) };
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setItems(actions, (dialog, which) -> {
+                    String action = actions[which];
+                    if (action.equals(getString(R.string.menu_edit))) {
+                        launchEditWithSession(item, position, false);
+                    } else if (action.equals(getString(R.string.pin))) {
+                        setFieldInStorage(item.createdAt, "pinned", true);
+                        loadFavorites();
+                    } else if (action.equals(getString(R.string.unpin))) {
+                        setFieldInStorage(item.createdAt, "pinned", false);
+                        loadFavorites();
+                    } else if (action.equals(getString(R.string.menu_favorite))) {
+                        setFieldInStorage(item.createdAt, "favorite", true);
+                        loadFavorites();
+                    } else if (action.equals(getString(R.string.menu_unfavorite))) {
+                        setFieldInStorage(item.createdAt, "favorite", false);
+                        loadFavorites();
+                    } else if (action.equals(getString(R.string.menu_delete))) {
+                        new androidx.appcompat.app.AlertDialog.Builder(this)
+                                .setTitle(R.string.delete_confirm_title)
+                                .setMessage(R.string.delete_confirm_msg)
+                                .setPositiveButton(R.string.ok, (d, w) -> { deleteFromStorage(item.createdAt); loadFavorites(); })
+                                .setNegativeButton(R.string.cancel, null)
+                                .show();
+                    }
+                })
+                .show();
+    }
+
+    private void setFieldInStorage(long createdAt, String field, boolean value) {
+        SharedPreferences spMemos = getSharedPreferences(PREF_NAME, MODE_PRIVATE);
+        String json = spMemos.getString(KEY_MEMOS_JSON, "[]");
+        try {
+            JSONArray array = new JSONArray(json);
+            for (int i = 0; i < array.length(); i++) {
+                Object elt = array.get(i);
+                if (elt instanceof JSONObject) {
+                    JSONObject obj = (JSONObject) elt;
+                    long ca = obj.optLong("createdAt", -1);
+                    if (ca == createdAt) {
+                        obj.put(field, value);
+                        obj.put("updatedAt", System.currentTimeMillis());
+                        spMemos.edit().putString(KEY_MEMOS_JSON, array.toString()).apply();
+                        return;
+                    }
+                }
+            }
+        } catch (JSONException ignored) { }
+    }
+
+    private void deleteFromStorage(long createdAt) {
+        SharedPreferences spMemos = getSharedPreferences(PREF_NAME, MODE_PRIVATE);
+        String json = spMemos.getString(KEY_MEMOS_JSON, "[]");
+        try {
+            JSONArray array = new JSONArray(json);
+            JSONArray out = new JSONArray();
+            for (int i = 0; i < array.length(); i++) {
+                Object elt = array.get(i);
+                if (elt instanceof JSONObject) {
+                    JSONObject obj = (JSONObject) elt;
+                    long ca = obj.optLong("createdAt", -1);
+                    if (ca != createdAt) out.put(obj);
+                }
+            }
+            spMemos.edit().putString(KEY_MEMOS_JSON, out.toString()).apply();
+        } catch (JSONException ignored) { }
+    }
+
+    private String formatTime(long millis) {
+        try {
+            java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault());
+            return sdf.format(new java.util.Date(millis));
+        } catch (Exception e) {
+            return String.valueOf(millis);
         }
     }
 
