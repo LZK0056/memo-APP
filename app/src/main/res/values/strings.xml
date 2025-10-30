@@ -16,6 +16,8 @@
     <string name="unpin">取消置顶</string>
     <string name="menu_edit">编辑</string>
     <string name="menu_delete">删除</string>
+    <string name="menu_favorite">收藏</string>
+    <string name="menu_unfavorite">取消收藏</string>
     <string name="unsaved_title">未保存的更改</string>
     <string name="unsaved_message">你有未保存的内容，确定要放弃吗？</string>
     <string name="discard">放弃</string>

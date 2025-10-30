@@ -108,6 +108,14 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Ensure any changes done in editor (e.g., favorite toggle without finishing immediately)
+        // are reflected when coming back to home.
+        loadMemos();
+    }
+
     private void setupList() {
         adapter = new ArrayAdapter<Memo>(this, 0, visibleMemos) {
 			@Override
@@ -133,10 +141,13 @@ public class MainActivity extends AppCompatActivity {
                         computedTitle = first.trim();
                         summary = rest.trim();
                     }
-                    String prefix = item.pinned ? "\uD83D\uDCCC " : ""; // 📌
-                    if (tvTitle != null) tvTitle.setText(prefix + computedTitle);
+                    boolean locked = isLocked(item);
+                    StringBuilder status = new StringBuilder();
+                    if (item.favorite) status.append("★ ");
+                    if (locked) status.append("🔒 ");
+                    if (item.pinned) status.append("\uD83D\uDCCC "); // 📌
+                    if (tvTitle != null) tvTitle.setText(status.toString() + computedTitle);
                     if (tvSummary != null) {
-                        boolean locked = isLocked(item);
                         if (locked) {
                             tvSummary.setText("");
                             tvSummary.setVisibility(View.GONE);
@@ -203,15 +214,31 @@ public class MainActivity extends AppCompatActivity {
                         computedTitle = first.trim();
                         summary = rest.trim();
                     }
-                    String prefix = item.pinned ? "\uD83D\uDCCC " : ""; // 📌
-                    if (tvTitle != null) tvTitle.setText(prefix + computedTitle);
-                    if (tvSummary != null) tvSummary.setText(summary);
+                    boolean locked = isLocked(item);
+                    StringBuilder status = new StringBuilder();
+                    if (item.favorite) status.append("★ ");
+                    if (locked) status.append("🔒 ");
+                    if (item.pinned) status.append("\uD83D\uDCCC ");
+                    if (tvTitle != null) tvTitle.setText(status.toString() + computedTitle);
+                    if (tvSummary != null) {
+                        if (locked) {
+                            tvSummary.setText("");
+                            tvSummary.setVisibility(View.GONE);
+                        } else {
+                            tvSummary.setText(summary);
+                            tvSummary.setVisibility(View.VISIBLE);
+                        }
+                    }
                 }
                 return view;
             }
         };
         listViewFavorites.setAdapter(favAdapter);
         listViewFavorites.setOnItemClickListener((parent, view, position, id) -> launchEditFavorite(position));
+        listViewFavorites.setOnItemLongClickListener((parent, view, position, id) -> {
+            showItemMenuFavorite(position);
+            return true;
+        });
 	}
 
     private void launchCreate() {
@@ -277,6 +304,8 @@ public class MainActivity extends AppCompatActivity {
                         } else if ("toggle_favorite".equals(action)) {
                         target.favorite = !target.favorite;
                         saveMemos();
+                        // also sync from storage to be robust
+                        if (memoKey != null) syncMemoFromStorage(memoKey);
                         refreshVisible();
                         return;
                     } else if (EditMemoActivity.ACTION_LOCK_STATE_CHANGED.equals(action)) {
@@ -300,10 +329,37 @@ public class MainActivity extends AppCompatActivity {
                         allMemos.add(Memo.create(title, text));
                     }
                     saveMemos();
+                    if (memoKey != null) syncMemoFromStorage(memoKey);
                     refreshVisible();
                 }
             }
         });
+    }
+
+    private void syncMemoFromStorage(String key) {
+        SharedPreferences sp = getSharedPreferences(PREF_NAME, MODE_PRIVATE);
+        String json = sp.getString(KEY_MEMOS_JSON, "[]");
+        try {
+            JSONArray array = new JSONArray(json);
+            for (int i = 0; i < array.length(); i++) {
+                Object elt = array.get(i);
+                if (elt instanceof JSONObject) {
+                    JSONObject obj = (JSONObject) elt;
+                    long createdAt = obj.optLong("createdAt", -1);
+                    if (String.valueOf(createdAt).equals(key)) {
+                        Memo target = findByKey(key);
+                        if (target != null) {
+                            target.text = obj.optString("text", target.text);
+                            String t = obj.optString("title", null);
+                            target.title = (t != null && t.trim().length() > 0) ? t.trim() : deriveTitle(target.text);
+                            target.favorite = obj.optBoolean("favorite", target.favorite);
+                            target.pinned = obj.optBoolean("pinned", target.pinned);
+                        }
+                        return;
+                    }
+                }
+            }
+        } catch (JSONException ignored) { }
     }
 
     private Memo findByKey(String key) {
@@ -363,8 +419,8 @@ public class MainActivity extends AppCompatActivity {
     private void showItemMenu(int position) {
         Memo item = visibleMemos.get(position);
         String[] actions = item.pinned
-                ? new String[]{ getString(R.string.menu_edit), getString(R.string.unpin), getString(R.string.menu_delete) }
-                : new String[]{ getString(R.string.menu_edit), getString(R.string.pin), getString(R.string.menu_delete) };
+                ? new String[]{ getString(R.string.menu_edit), getString(R.string.unpin), item.favorite ? getString(R.string.menu_unfavorite) : getString(R.string.menu_favorite), getString(R.string.menu_delete) }
+                : new String[]{ getString(R.string.menu_edit), getString(R.string.pin), item.favorite ? getString(R.string.menu_unfavorite) : getString(R.string.menu_favorite), getString(R.string.menu_delete) };
         new AlertDialog.Builder(this)
                 .setItems(actions, (dialog, which) -> {
                     String action = actions[which];
@@ -378,11 +434,77 @@ public class MainActivity extends AppCompatActivity {
                         item.pinned = false;
                         saveMemos();
                         refreshVisible();
+                    } else if (action.equals(getString(R.string.menu_favorite))) {
+                        setFavorite(item, true);
+                        saveMemos();
+                        refreshVisible();
+                    } else if (action.equals(getString(R.string.menu_unfavorite))) {
+                        setFavorite(item, false);
+                        saveMemos();
+                        refreshVisible();
                     } else if (action.equals(getString(R.string.menu_delete))) {
                         confirmDelete(position);
                     }
                 })
                 .show();
+    }
+
+    private void showItemMenuFavorite(int position) {
+        Memo item = visibleFavorites.get(position);
+        String[] actions = item.pinned
+                ? new String[]{ getString(R.string.menu_edit), getString(R.string.unpin), item.favorite ? getString(R.string.menu_unfavorite) : getString(R.string.menu_favorite), getString(R.string.menu_delete) }
+                : new String[]{ getString(R.string.menu_edit), getString(R.string.pin), item.favorite ? getString(R.string.menu_unfavorite) : getString(R.string.menu_favorite), getString(R.string.menu_delete) };
+        new AlertDialog.Builder(this)
+                .setItems(actions, (dialog, which) -> {
+                    String action = actions[which];
+                    if (action.equals(getString(R.string.menu_edit))) {
+                        launchEditFavorite(position);
+                    } else if (action.equals(getString(R.string.pin))) {
+                        item.pinned = true;
+                        saveMemos();
+                        refreshVisible();
+                    } else if (action.equals(getString(R.string.unpin))) {
+                        item.pinned = false;
+                        saveMemos();
+                        refreshVisible();
+                    } else if (action.equals(getString(R.string.menu_favorite))) {
+                        setFavorite(item, true);
+                        saveMemos();
+                        refreshVisible();
+                    } else if (action.equals(getString(R.string.menu_unfavorite))) {
+                        setFavorite(item, false);
+                        saveMemos();
+                        refreshVisible();
+                    } else if (action.equals(getString(R.string.menu_delete))) {
+                        // remove from allMemos by reference and refresh
+                        allMemos.remove(item);
+                        saveMemos();
+                        refreshVisible();
+                    }
+                })
+                .show();
+    }
+
+    private void setFavorite(Memo target, boolean value) {
+        target.favorite = value;
+        // persist to storage for robustness
+        SharedPreferences sp = getSharedPreferences(PREF_NAME, MODE_PRIVATE);
+        String json = sp.getString(KEY_MEMOS_JSON, "[]");
+        try {
+            JSONArray array = new JSONArray(json);
+            for (int i = 0; i < array.length(); i++) {
+                Object elt = array.get(i);
+                if (elt instanceof JSONObject) {
+                    JSONObject obj = (JSONObject) elt;
+                    long createdAt = obj.optLong("createdAt", -1);
+                    if (createdAt == target.createdAt) {
+                        obj.put("favorite", value);
+                        sp.edit().putString(KEY_MEMOS_JSON, array.toString()).apply();
+                        return;
+                    }
+                }
+            }
+        } catch (JSONException ignored) { }
     }
 
     private void loadMemos() {
