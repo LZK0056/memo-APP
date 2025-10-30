@@ -6,6 +6,7 @@ import android.widget.Toast;
 import android.content.SharedPreferences;
 import android.text.InputType;
 import android.widget.EditText;
+import android.content.pm.PackageManager;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
@@ -21,6 +22,12 @@ public class SettingsActivity extends AppCompatActivity {
     private static final String PREF_MEMOS = "memos_pref";
     private static final String KEY_MEMOS_JSON = "memos_json";
     private static final String KEY_GLOBAL_PWD = "global_lock_pwd";
+    private static final String KEY_SORT_MODE = "sort_mode";
+    public static final String SORT_BY_UPDATED = "updated";
+    public static final String SORT_BY_CREATED = "created";
+
+    private TextView btnSortByUpdated;
+    private TextView btnSortByCreated;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -29,10 +36,28 @@ public class SettingsActivity extends AppCompatActivity {
         setContentView(R.layout.activity_settings);
         setTitle(R.string.settings_title);
 
+        // 排序设置
+        btnSortByUpdated = findViewById(R.id.btnSortByUpdated);
+        btnSortByCreated = findViewById(R.id.btnSortByCreated);
+        btnSortByUpdated.setOnClickListener(v -> setSortMode(SORT_BY_UPDATED));
+        btnSortByCreated.setOnClickListener(v -> setSortMode(SORT_BY_CREATED));
+        updateSortUI();
+
+        // 安全设置
         TextView setPwd = findViewById(R.id.btnSetPwd);
         TextView changePwd = findViewById(R.id.btnChangePwd);
         setPwd.setOnClickListener(v -> onSetPassword());
         changePwd.setOnClickListener(v -> onChangePassword());
+        
+        // 版本信息
+        TextView tvVersion = findViewById(R.id.tvVersion);
+        try {
+            String versionName = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            tvVersion.setText("版本 " + versionName);
+        } catch (PackageManager.NameNotFoundException e) {
+            tvVersion.setText(R.string.settings_version);
+        }
+
         TextView back = findViewById(R.id.btnBackSettings);
         if (back != null) back.setOnClickListener(v -> finish());
 
@@ -44,6 +69,29 @@ public class SettingsActivity extends AppCompatActivity {
                 return insets;
             });
         }
+    }
+
+    private void setSortMode(String mode) {
+        SharedPreferences sp = getSharedPreferences(PREF_MEMOS, MODE_PRIVATE);
+        sp.edit().putString(KEY_SORT_MODE, mode).apply();
+        updateSortUI();
+        Toast.makeText(this, "排序方式已更新", Toast.LENGTH_SHORT).show();
+    }
+
+    private void updateSortUI() {
+        SharedPreferences sp = getSharedPreferences(PREF_MEMOS, MODE_PRIVATE);
+        String currentMode = getSortMode(sp);
+        if (SORT_BY_UPDATED.equals(currentMode)) {
+            btnSortByUpdated.setCompoundDrawablesWithIntrinsicBounds(0, 0, android.R.drawable.radiobutton_on_background, 0);
+            btnSortByCreated.setCompoundDrawablesWithIntrinsicBounds(0, 0, android.R.drawable.radiobutton_off_background, 0);
+        } else {
+            btnSortByUpdated.setCompoundDrawablesWithIntrinsicBounds(0, 0, android.R.drawable.radiobutton_off_background, 0);
+            btnSortByCreated.setCompoundDrawablesWithIntrinsicBounds(0, 0, android.R.drawable.radiobutton_on_background, 0);
+        }
+    }
+
+    public static String getSortMode(SharedPreferences sp) {
+        return sp.getString(KEY_SORT_MODE, SORT_BY_UPDATED);
     }
 
     private void onSetPassword() {

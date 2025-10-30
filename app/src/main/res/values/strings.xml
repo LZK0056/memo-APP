@@ -61,4 +61,11 @@
     <string name="settings_pwd_change_success">密码已修改</string>
     <string name="settings_unify_success">已将所有备忘的密码统一</string>
     <string name="settings_pwd_incorrect">当前密码不正确</string>
+    <string name="settings_group_sort">排序设置</string>
+    <string name="settings_group_security">安全设置</string>
+    <string name="settings_group_about">关于</string>
+    <string name="settings_sort_by_updated">按最后编辑时间排序</string>
+    <string name="settings_sort_by_created">按创建时间排序</string>
+    <string name="settings_version">版本 1.0.0</string>
+    <string name="settings_copyright">© 2025 备忘录应用</string>
 </resources>

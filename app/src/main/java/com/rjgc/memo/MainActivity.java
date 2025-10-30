@@ -626,18 +626,23 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
         }
-        // 主列表：置顶优先，然后按修改时间倒序（收藏不影响排序）
+        // 获取排序方式
+        SharedPreferences sp = getSharedPreferences(PREF_NAME, MODE_PRIVATE);
+        String sortMode = SettingsActivity.getSortMode(sp);
+        boolean sortByCreated = SettingsActivity.SORT_BY_CREATED.equals(sortMode);
+        
+        // 主列表：置顶优先，然后按时间排序（收藏不影响排序）
         visibleMemos.sort((a, b) -> {
             if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
-            long ta = a.updatedAt > 0 ? a.updatedAt : a.createdAt;
-            long tb = b.updatedAt > 0 ? b.updatedAt : b.createdAt;
+            long ta = sortByCreated ? a.createdAt : (a.updatedAt > 0 ? a.updatedAt : a.createdAt);
+            long tb = sortByCreated ? b.createdAt : (b.updatedAt > 0 ? b.updatedAt : b.createdAt);
             return Long.compare(tb, ta);
         });
-        // 收藏列表：置顶优先，然后按修改时间倒序
+        // 收藏列表：置顶优先，然后按时间排序
         visibleFavorites.sort((a, b) -> {
             if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
-            long ta = a.updatedAt > 0 ? a.updatedAt : a.createdAt;
-            long tb = b.updatedAt > 0 ? b.updatedAt : b.createdAt;
+            long ta = sortByCreated ? a.createdAt : (a.updatedAt > 0 ? a.updatedAt : a.createdAt);
+            long tb = sortByCreated ? b.createdAt : (b.updatedAt > 0 ? b.updatedAt : b.createdAt);
             return Long.compare(tb, ta);
         });
         // 收藏夹按钮显示/隐藏
