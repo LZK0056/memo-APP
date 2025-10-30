@@ -234,7 +234,14 @@ public class MainActivity extends AppCompatActivity {
             }
         };
         listViewFavorites.setAdapter(favAdapter);
-        listViewFavorites.setOnItemClickListener((parent, view, position, id) -> launchEditFavorite(position));
+        listViewFavorites.setOnItemClickListener((parent, view, position, id) -> {
+            Memo target = visibleFavorites.get(position);
+            if (isLocked(target)) {
+                promptEnterPassword(String.valueOf(target.createdAt), () -> launchEditWithSession(target, findVisibleIndex(target), true));
+            } else {
+                launchEditWithSession(target, findVisibleIndex(target), false);
+            }
+        });
         listViewFavorites.setOnItemLongClickListener((parent, view, position, id) -> {
             showItemMenuFavorite(position);
             return true;
@@ -318,6 +325,8 @@ public class MainActivity extends AppCompatActivity {
 
                 String text = data.getStringExtra(EditMemoActivity.RESULT_TEXT);
                 String title = data.getStringExtra(EditMemoActivity.RESULT_TITLE);
+                boolean hasFavoriteExtra = data.hasExtra(EditMemoActivity.RESULT_FAVORITE);
+                boolean favExtra = data.getBooleanExtra(EditMemoActivity.RESULT_FAVORITE, false);
                 if (text != null) {
                     Memo target = targetByKey != null
                             ? targetByKey
@@ -325,8 +334,11 @@ public class MainActivity extends AppCompatActivity {
                     if (target != null) {
                         target.text = text;
                         target.title = title != null ? title : deriveTitle(text);
+                        if (hasFavoriteExtra) target.favorite = favExtra;
                     } else {
-                        allMemos.add(Memo.create(title, text));
+                        Memo created = Memo.create(title, text);
+                        if (hasFavoriteExtra) created.favorite = favExtra;
+                        allMemos.add(created);
                     }
                     saveMemos();
                     if (memoKey != null) syncMemoFromStorage(memoKey);

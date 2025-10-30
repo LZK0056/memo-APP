@@ -36,6 +36,7 @@ public class EditMemoActivity extends AppCompatActivity {
 	public static final String RESULT_POSITION = "result_position";
     public static final String RESULT_ACTION = "result_action";
     public static final String RESULT_MEMO_KEY = "result_memo_key";
+    public static final String RESULT_FAVORITE = "result_favorite";
     public static final String ACTION_DELETE = "delete";
     public static final String ACTION_TOGGLE_FAVORITE = "toggle_favorite";
     public static final String ACTION_LOCK_STATE_CHANGED = "lock_state_changed";
@@ -54,6 +55,7 @@ public class EditMemoActivity extends AppCompatActivity {
     private TextView tvDeleteLabel;
     private TextView tvLockLabel;
     private boolean currentFavorite = false;
+    private boolean desiredFavorite = false;
 	private int mode = MODE_CREATE;
 	private int position = -1;
 	private String memoKey = "new";
@@ -165,6 +167,7 @@ public class EditMemoActivity extends AppCompatActivity {
 		data.putExtra(RESULT_TITLE, finalTitle);
 		data.putExtra(RESULT_POSITION, position);
         data.putExtra(RESULT_MEMO_KEY, memoKey);
+        data.putExtra(RESULT_FAVORITE, desiredFavorite);
 		setResult(RESULT_OK, data);
 		clearDraft();
 		finish();
@@ -267,6 +270,7 @@ public class EditMemoActivity extends AppCompatActivity {
         }
 
         loadCurrentFavorite();
+        desiredFavorite = currentFavorite;
         applyLockState();
         updateBottomIcons();
         updateBottomLabels();
@@ -287,13 +291,11 @@ public class EditMemoActivity extends AppCompatActivity {
     }
 
     private void onToggleFavorite() {
-        if (mode != MODE_EDIT) {
-            Toast.makeText(this, R.string.toast_cannot_favorite_in_create, Toast.LENGTH_SHORT).show();
-            return;
+        // Toggle locally; persist only for existing memo
+        desiredFavorite = !desiredFavorite;
+        if (mode == MODE_EDIT) {
+            persistFavorite(desiredFavorite);
         }
-        // Toggle locally and persist
-        currentFavorite = !currentFavorite;
-        persistFavorite(currentFavorite);
         updateBottomIcons();
 
         // Also notify caller to refresh
@@ -301,6 +303,7 @@ public class EditMemoActivity extends AppCompatActivity {
         data.putExtra(RESULT_ACTION, ACTION_TOGGLE_FAVORITE);
         data.putExtra(RESULT_POSITION, position);
         data.putExtra(RESULT_MEMO_KEY, memoKey);
+        data.putExtra(RESULT_FAVORITE, desiredFavorite);
         setResult(RESULT_OK, data);
         updateBottomLabels();
     }
@@ -329,7 +332,8 @@ public class EditMemoActivity extends AppCompatActivity {
         }
         boolean locked = isLocked();
         if (locked) {
-            promptEnterPassword(this::onUnlockSuccess);
+            // 解锁不再要求再次输入密码
+            onUnlockSuccess();
         } else {
             setLocked(true);
             applyLockState();
@@ -342,9 +346,9 @@ public class EditMemoActivity extends AppCompatActivity {
         if (btnLock != null) {
             btnLock.setText(locked ? "🔓" : "🔒");
         }
-        boolean effectiveLocked = locked && !sessionUnlocked;
-        etContent.setEnabled(!effectiveLocked);
-        etTitle.setEnabled(!effectiveLocked);
+        // 已锁的备忘录仍可直接编辑，不改变可编辑性
+        etContent.setEnabled(true);
+        etTitle.setEnabled(true);
     }
 
     private boolean isLocked() {
@@ -445,7 +449,7 @@ public class EditMemoActivity extends AppCompatActivity {
 
     private void updateBottomIcons() {
         if (btnFavorite != null) {
-            btnFavorite.setText(currentFavorite ? "★" : "☆");
+            btnFavorite.setText(desiredFavorite ? "★" : "☆");
         }
         if (btnShare != null && btnShare.getText().length() == 0) {
             btnShare.setText("📤");
@@ -459,7 +463,7 @@ public class EditMemoActivity extends AppCompatActivity {
     private void updateBottomLabels() {
         if (tvShareLabel != null) tvShareLabel.setText(getString(R.string.action_share));
         if (tvDeleteLabel != null) tvDeleteLabel.setText(getString(R.string.action_delete));
-        if (tvFavoriteLabel != null) tvFavoriteLabel.setText(currentFavorite ? getString(R.string.fav_remove) : getString(R.string.fav_add));
+        if (tvFavoriteLabel != null) tvFavoriteLabel.setText(desiredFavorite ? getString(R.string.fav_remove) : getString(R.string.fav_add));
         if (tvLockLabel != null) tvLockLabel.setText(isLocked() ? getString(R.string.action_unlock) : getString(R.string.action_lock));
     }
 
