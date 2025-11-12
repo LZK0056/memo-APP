@@ -18,4 +18,13 @@
             android:icon="@drawable/ic_recent_delete"
             android:title="@string/recent_deleted_title" />
     </group>
+    
+    <item android:title="">
+        <menu>
+            <item
+                android:id="@+id/nav_settings"
+                android:icon="@drawable/ic_settings"
+                android:title="@string/settings" />
+        </menu>
+    </item>
 </menu>

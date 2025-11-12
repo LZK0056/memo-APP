@@ -9,16 +9,7 @@
     android:paddingEnd="16dp"
     android:paddingBottom="24dp">
 
-    <ImageButton
-        android:id="@+id/btnHeaderSettings"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:contentDescription="@string/settings"
-        android:padding="4dp"
-        android:src="@drawable/ic_settings"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintEnd_toEndOf="parent" />
+    <!-- 设置按钮已移至侧边栏菜单底部 -->
 
     <TextView
         android:id="@+id/tvHeaderTitle"

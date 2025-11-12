@@ -89,20 +89,7 @@ public class MainActivity extends AppCompatActivity {
         btnDrawerToggle = findViewById(R.id.btnDrawerToggle);
         toolbar = findViewById(R.id.toolbar);
 
-        if (navigationView != null) {
-            View header = navigationView.getHeaderView(0);
-            if (header != null) {
-                View btnHeaderSettings = header.findViewById(R.id.btnHeaderSettings);
-                if (btnHeaderSettings != null) {
-                    btnHeaderSettings.setOnClickListener(v -> {
-                        startActivity(new Intent(this, SettingsActivity.class));
-                        if (drawerLayout != null) {
-                            drawerLayout.closeDrawer(navigationView);
-                        }
-                    });
-                }
-            }
-        }
+        // 设置功能已移至侧边栏菜单底部
         
         if (toolbar != null) {
             toolbar.inflateMenu(R.menu.main_toolbar_menu);
@@ -185,6 +172,13 @@ public class MainActivity extends AppCompatActivity {
                     return true;
                 } else if (id == R.id.nav_recent_deleted) {
                     Intent intent = new Intent(this, RecentDeletedActivity.class);
+                    startActivity(intent);
+                    if (drawerLayout != null) {
+                        drawerLayout.closeDrawer(navigationView);
+                    }
+                    return true;
+                } else if (id == R.id.nav_settings) {
+                    Intent intent = new Intent(this, SettingsActivity.class);
                     startActivity(intent);
                     if (drawerLayout != null) {
                         drawerLayout.closeDrawer(navigationView);
