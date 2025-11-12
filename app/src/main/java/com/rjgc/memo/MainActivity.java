@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Menu;
 import android.view.MenuItem;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -47,6 +48,7 @@ public class MainActivity extends AppCompatActivity {
 
 	private static final String PREF_NAME = "memos_pref";
 	private static final String KEY_MEMOS_JSON = "memos_json";
+    private static final String KEY_SORT_MODE = "sort_mode";
 
     private ListView listView;
     private ListView listViewFavorites;
@@ -87,6 +89,22 @@ public class MainActivity extends AppCompatActivity {
         btnDrawerToggle = findViewById(R.id.btnDrawerToggle);
         toolbar = findViewById(R.id.toolbar);
         
+        if (toolbar != null) {
+            toolbar.inflateMenu(R.menu.main_toolbar_menu);
+            syncSortMenu(toolbar.getMenu());
+            toolbar.setOnMenuItemClickListener(item -> {
+                int itemId = item.getItemId();
+                if (itemId == R.id.action_sort_updated) {
+                    updateSortMode(SettingsActivity.SORT_BY_UPDATED);
+                    return true;
+                } else if (itemId == R.id.action_sort_created) {
+                    updateSortMode(SettingsActivity.SORT_BY_CREATED);
+                    return true;
+                }
+                return false;
+            });
+        }
+
         // 初始化响应式布局
         initResponsiveLayout();
 
@@ -205,6 +223,7 @@ public class MainActivity extends AppCompatActivity {
                 homeItem.setChecked(true);
             }
         }
+        syncSortMenu(toolbar != null ? toolbar.getMenu() : null);
     }
     
     // 初始化响应式布局
@@ -796,6 +815,36 @@ public class MainActivity extends AppCompatActivity {
         }
         adapter.notifyDataSetChanged();
         favAdapter.notifyDataSetChanged();
+    }
+
+    private void updateSortMode(String mode) {
+        SharedPreferences sp = getSharedPreferences(PREF_NAME, MODE_PRIVATE);
+        String current = SettingsActivity.getSortMode(sp);
+        if (!mode.equals(current)) {
+            sp.edit().putString(KEY_SORT_MODE, mode).apply();
+            refreshVisible();
+        } else {
+            sp.edit().putString(KEY_SORT_MODE, mode).apply();
+        }
+        int messageRes = SettingsActivity.SORT_BY_CREATED.equals(mode)
+                ? R.string.sort_toast_created
+                : R.string.sort_toast_updated;
+        Toast.makeText(this, messageRes, Toast.LENGTH_SHORT).show();
+        syncSortMenu(toolbar != null ? toolbar.getMenu() : null);
+    }
+
+    private void syncSortMenu(Menu menu) {
+        if (menu == null) return;
+        SharedPreferences sp = getSharedPreferences(PREF_NAME, MODE_PRIVATE);
+        String current = SettingsActivity.getSortMode(sp);
+        MenuItem updated = menu.findItem(R.id.action_sort_updated);
+        MenuItem created = menu.findItem(R.id.action_sort_created);
+        if (updated != null) {
+            updated.setChecked(SettingsActivity.SORT_BY_UPDATED.equals(current));
+        }
+        if (created != null) {
+            created.setChecked(SettingsActivity.SORT_BY_CREATED.equals(current));
+        }
     }
 
     private static class Memo {

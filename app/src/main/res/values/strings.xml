@@ -72,4 +72,6 @@
     <string name="settings_sort_by_created">按创建时间排序</string>
     <string name="settings_version">版本 1.0.0</string>
     <string name="settings_copyright">© 2025 备忘录应用</string>
+    <string name="sort_toast_updated">已切换为按最后编辑时间排序</string>
+    <string name="sort_toast_created">已切换为按创建时间排序</string>
 </resources>
