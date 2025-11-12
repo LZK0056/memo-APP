@@ -74,4 +74,14 @@
     <string name="settings_copyright">© 2025 备忘录应用</string>
     <string name="sort_toast_updated">已切换为按最后编辑时间排序</string>
     <string name="sort_toast_created">已切换为按创建时间排序</string>
+    <string name="locked_memos_title">加密备忘录</string>
+    <string name="empty_locked_hint">暂无加密的备忘录</string>
+    <string name="recent_deleted_title">最近删除</string>
+    <string name="empty_recent_deleted_hint">最近15天内暂无删除的备忘录</string>
+    <string name="recent_deleted_restore">还原</string>
+    <string name="recent_deleted_delete_forever">彻底删除</string>
+    <string name="recent_deleted_restored_toast">备忘录已还原</string>
+    <string name="recent_deleted_deleted_toast">备忘录已彻底删除</string>
+    <string name="recent_deleted_restore_failed">还原失败，请重试</string>
+    <string name="recent_deleted_delete_failed">删除失败，请重试</string>
 </resources>

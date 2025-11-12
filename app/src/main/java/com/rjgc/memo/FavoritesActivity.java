@@ -306,15 +306,23 @@ public class FavoritesActivity extends AppCompatActivity {
         try {
             JSONArray array = new JSONArray(json);
             JSONArray out = new JSONArray();
+            JSONObject removed = null;
             for (int i = 0; i < array.length(); i++) {
                 Object elt = array.get(i);
                 if (elt instanceof JSONObject) {
                     JSONObject obj = (JSONObject) elt;
                     long ca = obj.optLong("createdAt", -1);
-                    if (ca != createdAt) out.put(obj);
+                    if (ca == createdAt && removed == null) {
+                        removed = obj;
+                    } else {
+                        out.put(obj);
+                    }
                 }
             }
             spMemos.edit().putString(KEY_MEMOS_JSON, out.toString()).apply();
+            if (removed != null) {
+                TrashManager.addToTrash(this, removed);
+            }
         } catch (JSONException ignored) { }
     }
 

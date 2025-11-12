@@ -88,6 +88,21 @@ public class MainActivity extends AppCompatActivity {
         navigationView = findViewById(R.id.navView);
         btnDrawerToggle = findViewById(R.id.btnDrawerToggle);
         toolbar = findViewById(R.id.toolbar);
+
+        if (navigationView != null) {
+            View header = navigationView.getHeaderView(0);
+            if (header != null) {
+                View btnHeaderSettings = header.findViewById(R.id.btnHeaderSettings);
+                if (btnHeaderSettings != null) {
+                    btnHeaderSettings.setOnClickListener(v -> {
+                        startActivity(new Intent(this, SettingsActivity.class));
+                        if (drawerLayout != null) {
+                            drawerLayout.closeDrawer(navigationView);
+                        }
+                    });
+                }
+            }
+        }
         
         if (toolbar != null) {
             toolbar.inflateMenu(R.menu.main_toolbar_menu);
@@ -161,9 +176,15 @@ public class MainActivity extends AppCompatActivity {
                         drawerLayout.closeDrawer(navigationView);
                     }
                     return true;
-                } else if (id == R.id.nav_settings) {
-                    // 跳转到设置页面
-                    Intent intent = new Intent(this, SettingsActivity.class);
+                } else if (id == R.id.nav_locked) {
+                    Intent intent = new Intent(this, LockedMemosActivity.class);
+                    startActivity(intent);
+                    if (drawerLayout != null) {
+                        drawerLayout.closeDrawer(navigationView);
+                    }
+                    return true;
+                } else if (id == R.id.nav_recent_deleted) {
+                    Intent intent = new Intent(this, RecentDeletedActivity.class);
                     startActivity(intent);
                     if (drawerLayout != null) {
                         drawerLayout.closeDrawer(navigationView);
@@ -212,6 +233,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        TrashManager.purgeOld(this);
         // Ensure any changes done in editor (e.g., favorite toggle without finishing immediately)
         // are reflected when coming back to home.
         loadMemos();
@@ -498,23 +520,24 @@ public class MainActivity extends AppCompatActivity {
                             ? targetByKey
                             : (position >= 0 && position < visibleMemos.size() ? visibleMemos.get(position) : null);
                     if (target != null) {
-                    if (EditMemoActivity.ACTION_DELETE.equals(action)) {
-                        allMemos.remove(target);
-                        saveMemos();
-                        refreshVisible();
-                        return;
+                        if (EditMemoActivity.ACTION_DELETE.equals(action)) {
+                            TrashManager.addToTrash(this, target.toJson());
+                            allMemos.remove(target);
+                            saveMemos();
+                            refreshVisible();
+                            return;
                         } else if ("toggle_favorite".equals(action)) {
-                        target.favorite = !target.favorite;
-                        saveMemos();
-                        // also sync from storage to be robust
-                        if (memoKey != null) syncMemoFromStorage(memoKey);
-                        refreshVisible();
-                        return;
-                    } else if (EditMemoActivity.ACTION_LOCK_STATE_CHANGED.equals(action)) {
-                        // Lock state stored separately; just refresh the list to update hidden summary
-                        refreshVisible();
-                        return;
-                    }
+                            target.favorite = !target.favorite;
+                            saveMemos();
+                            // also sync from storage to be robust
+                            if (memoKey != null) syncMemoFromStorage(memoKey);
+                            refreshVisible();
+                            return;
+                        } else if (EditMemoActivity.ACTION_LOCK_STATE_CHANGED.equals(action)) {
+                            // Lock state stored separately; just refresh the list to update hidden summary
+                            refreshVisible();
+                            return;
+                        }
                     }
                 }
 
@@ -635,6 +658,7 @@ public class MainActivity extends AppCompatActivity {
 				.setMessage(R.string.delete_confirm_msg)
 				.setPositiveButton(R.string.ok, (dialog, which) -> {
                     Memo toRemove = visibleMemos.get(position);
+                    TrashManager.addToTrash(this, toRemove.toJson());
                     allMemos.remove(toRemove);
                     saveMemos();
                     refreshVisible();
@@ -704,6 +728,7 @@ public class MainActivity extends AppCompatActivity {
                 .setTitle(R.string.delete_confirm_title)
                 .setMessage(R.string.delete_confirm_msg)
                 .setPositiveButton(R.string.ok, (d, w) -> {
+                    TrashManager.addToTrash(this, item.toJson());
                     allMemos.remove(item);
                     saveMemos();
                     refreshVisible();

@@ -10,8 +10,12 @@
             android:icon="@drawable/ic_favorite"
             android:title="@string/favorites" />
         <item
-            android:id="@+id/nav_settings"
-            android:icon="@drawable/ic_settings"
-            android:title="@string/settings" />
+            android:id="@+id/nav_locked"
+            android:icon="@drawable/ic_lock"
+            android:title="@string/locked_memos_title" />
+        <item
+            android:id="@+id/nav_recent_deleted"
+            android:icon="@drawable/ic_recent_delete"
+            android:title="@string/recent_deleted_title" />
     </group>
 </menu>
