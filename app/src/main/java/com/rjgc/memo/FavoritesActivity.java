@@ -45,8 +45,12 @@ public class FavoritesActivity extends AppCompatActivity {
 
         listView = findViewById(R.id.listViewFavs);
         tvEmptyFav = findViewById(R.id.tvEmptyFav);
-        View back = findViewById(R.id.btnBackFav);
-        if (back != null) back.setOnClickListener(v -> finish());
+        View btnBackFav = findViewById(R.id.btnBackFav);
+        if (btnBackFav != null) {
+            btnBackFav.setOnClickListener(v -> finish());
+            // Ensure proper integration with navigation drawer
+            btnBackFav.setContentDescription(getString(R.string.back_button_description));
+        }
 
         android.view.View topBar = findViewById(R.id.topBarFav);
         if (topBar != null) {

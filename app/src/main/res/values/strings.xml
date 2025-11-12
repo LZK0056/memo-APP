@@ -1,5 +1,11 @@
 <resources>
     <string name="app_name">memo</string>
+    <string name="memo_app_description">简易备忘录应用</string>
+    <string name="home">首页</string>
+    <string name="favorites">收藏</string>
+    <string name="settings">设置</string>
+    <string name="all_memos_title">所有备忘录</string>
+    <string name="back_button_description">返回</string>
     <string name="add_memo">新增备忘录</string>
     <string name="edit_memo">编辑</string>
     <string name="delete_memo">删除</string>
@@ -48,9 +54,6 @@
     <string name="lock_wrong_pwd">密码不正确</string>
     <string name="lock_enter_pwd">请输入密码解锁</string>
     <string name="lock_changed">密码已更新</string>
-    <string name="all_memos_title">全部备忘</string>
-    <string name="settings">设置</string>
-    <string name="favorites">收藏</string>
     <string name="settings_title">设置</string>
     <string name="settings_set_pwd">设置密码</string>
     <string name="settings_change_pwd">修改密码</string>

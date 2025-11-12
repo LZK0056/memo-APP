@@ -58,8 +58,14 @@ public class SettingsActivity extends AppCompatActivity {
             tvVersion.setText(R.string.settings_version);
         }
 
+        // 确保返回按钮功能正常工作，与侧边导航栏正确集成
         TextView back = findViewById(R.id.btnBackSettings);
-        if (back != null) back.setOnClickListener(v -> finish());
+        if (back != null) {
+            back.setOnClickListener(v -> {
+                // 支持侧边导航栏集成的返回操作
+                finish();
+            });
+        }
 
         // 初始化所有使用记录
         TextView btnClearAllData = findViewById(R.id.btnClearAllData);

@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.MenuItem;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.widget.ArrayAdapter;
@@ -23,10 +24,14 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.drawerlayout.widget.DrawerLayout;
+import androidx.appcompat.widget.Toolbar;
+import androidx.appcompat.widget.AppCompatImageButton;
 
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.color.MaterialColors;
+import com.google.android.material.navigation.NavigationView;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -45,7 +50,6 @@ public class MainActivity extends AppCompatActivity {
 
     private ListView listView;
     private ListView listViewFavorites;
-    private View btnFavorites;
     private TextView tvEmpty;
     private EditText etSearch;
     private FloatingActionButton fabAdd;
@@ -56,6 +60,12 @@ public class MainActivity extends AppCompatActivity {
     private final List<Memo> visibleMemos = new ArrayList<>();
     private final List<Memo> visibleFavorites = new ArrayList<>();
     private ActivityResultLauncher<Intent> editLauncher;
+    
+    // 侧边导航栏相关组件
+    private DrawerLayout drawerLayout;
+    private NavigationView navigationView;
+    private AppCompatImageButton btnDrawerToggle;
+    private Toolbar toolbar;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -65,12 +75,20 @@ public class MainActivity extends AppCompatActivity {
 
         listView = findViewById(R.id.listViewMemos);
         listViewFavorites = findViewById(R.id.listViewFavorites);
-        btnFavorites = findViewById(R.id.btnFavorites);
         etSearch = findViewById(R.id.etSearch);
         fabAdd = findViewById(R.id.fabAdd);
         tvEmpty = findViewById(R.id.tvEmpty);
         ViewGroup.MarginLayoutParams fabLayoutParams = (ViewGroup.MarginLayoutParams) fabAdd.getLayoutParams();
         fabBaseBottomMargin = fabLayoutParams.bottomMargin;
+        
+        // 初始化侧边导航栏组件
+        drawerLayout = findViewById(R.id.drawerLayout);
+        navigationView = findViewById(R.id.navView);
+        btnDrawerToggle = findViewById(R.id.btnDrawerToggle);
+        toolbar = findViewById(R.id.toolbar);
+        
+        // 初始化响应式布局
+        initResponsiveLayout();
 
         View root = findViewById(R.id.main);
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
@@ -92,19 +110,72 @@ public class MainActivity extends AppCompatActivity {
 
         fabAdd.setOnClickListener(v -> launchCreate());
 
-        if (btnFavorites != null) {
-            btnFavorites.setOnClickListener(v -> {
-                Intent i = new Intent(this, FavoritesActivity.class);
-                startActivity(i);
+        // 侧边栏切换按钮点击事件
+        if (btnDrawerToggle != null) {
+            btnDrawerToggle.setOnClickListener(v -> {
+                if (drawerLayout != null && navigationView != null) {
+                    if (drawerLayout.isDrawerOpen(navigationView)) {
+                        drawerLayout.closeDrawer(navigationView);
+                    } else {
+                        drawerLayout.openDrawer(navigationView);
+                    }
+                }
             });
         }
-        View btnSettings = findViewById(R.id.btnSettings);
-        if (btnSettings != null) {
-            btnSettings.setOnClickListener(v -> {
-                Intent i = new Intent(this, SettingsActivity.class);
-                startActivity(i);
+
+        // 侧边导航栏菜单项点击事件
+        if (navigationView != null) {
+            navigationView.setNavigationItemSelectedListener(item -> {
+                int id = item.getItemId();
+                
+                if (id == R.id.nav_home) {
+                    // 已在首页，无需操作
+                    refreshVisible();
+                    if (drawerLayout != null) {
+                        drawerLayout.closeDrawer(navigationView);
+                    }
+                    return true;
+                } else if (id == R.id.nav_favorites) {
+                    // 跳转到收藏页面
+                    Intent intent = new Intent(this, FavoritesActivity.class);
+                    startActivity(intent);
+                    if (drawerLayout != null) {
+                        drawerLayout.closeDrawer(navigationView);
+                    }
+                    return true;
+                } else if (id == R.id.nav_settings) {
+                    // 跳转到设置页面
+                    Intent intent = new Intent(this, SettingsActivity.class);
+                    startActivity(intent);
+                    if (drawerLayout != null) {
+                        drawerLayout.closeDrawer(navigationView);
+                    }
+                    return true;
+                }
+                
+                if (drawerLayout != null) {
+                    drawerLayout.closeDrawer(navigationView);
+                }
+                return false;
             });
+
+            // 设置侧边栏关闭监听，确保菜单项状态正确
+            if (drawerLayout != null) {
+                drawerLayout.addDrawerListener(new DrawerLayout.SimpleDrawerListener() {
+                    @Override
+                    public void onDrawerClosed(View drawerView) {
+                        super.onDrawerClosed(drawerView);
+                        // 确保首页菜单项被选中
+                        MenuItem homeItem = navigationView.getMenu().findItem(R.id.nav_home);
+                        if (homeItem != null) {
+                            homeItem.setChecked(true);
+                        }
+                    }
+                });
+            }
         }
+        
+        // 隐藏原来的按钮，因为我们使用侧边栏
 
         etSearch.addTextChangedListener(new TextWatcher() {
             @Override
@@ -126,6 +197,72 @@ public class MainActivity extends AppCompatActivity {
         // Ensure any changes done in editor (e.g., favorite toggle without finishing immediately)
         // are reflected when coming back to home.
         loadMemos();
+        
+        // 确保侧边栏首页菜单项被选中
+        if (navigationView != null) {
+            MenuItem homeItem = navigationView.getMenu().findItem(R.id.nav_home);
+            if (homeItem != null) {
+                homeItem.setChecked(true);
+            }
+        }
+    }
+    
+    // 初始化响应式布局
+    private void initResponsiveLayout() {
+        // 获取屏幕尺寸
+        int screenWidth = getResources().getDisplayMetrics().widthPixels;
+        float density = getResources().getDisplayMetrics().density;
+        int screenWidthDp = (int) (screenWidth / density);
+        
+        // 对于平板设备（宽度大于600dp），调整侧边栏行为
+        boolean isTablet = getResources().getBoolean(R.bool.is_tablet);
+        
+        if (drawerLayout != null && navigationView != null) {
+            // 根据屏幕宽度调整侧边栏宽度
+            android.view.ViewGroup.LayoutParams params = navigationView.getLayoutParams();
+            if (params != null) {
+                // 在小屏幕上使用较小的侧边栏宽度，大屏幕上使用较大宽度
+                if (screenWidthDp < 400) {
+                    params.width = (int) (240 * density);
+                } else if (screenWidthDp > 800) {
+                    params.width = (int) (320 * density);
+                }
+                // 应用宽度设置
+                navigationView.setLayoutParams(params);
+            }
+            
+            // 在平板上可以设置不同的侧边栏行为
+            if (isTablet) {
+                // 可以根据需要实现更多平板特定的响应式行为
+                // 例如：在横屏模式下默认打开侧边栏等
+                drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_UNLOCKED);
+            }
+            
+            // 确保侧边栏内容在各种屏幕尺寸下都能正确显示
+            drawerLayout.addDrawerListener(new DrawerLayout.SimpleDrawerListener() {
+                @Override
+                public void onDrawerOpened(View drawerView) {
+                    super.onDrawerOpened(drawerView);
+                    // 可以在这里添加侧边栏打开时的响应式调整
+                }
+                
+                @Override
+                public void onDrawerClosed(View drawerView) {
+                    super.onDrawerClosed(drawerView);
+                    // 可以在这里添加侧边栏关闭时的响应式调整
+                }
+            });
+        }
+    }
+    
+    @Override
+    public void onBackPressed() {
+        // 处理返回按钮事件，优先关闭侧边栏
+        if (drawerLayout != null && navigationView != null && drawerLayout.isDrawerOpen(navigationView)) {
+            drawerLayout.closeDrawer(navigationView);
+        } else {
+            super.onBackPressed();
+        }
     }
 
     private void setupList() {
@@ -649,9 +786,6 @@ public class MainActivity extends AppCompatActivity {
             return Long.compare(tb, ta);
         });
         // 收藏夹按钮始终显示
-        if (btnFavorites != null) {
-            btnFavorites.setVisibility(View.VISIBLE);
-        }
         // 收藏夹列表在主页不显示
         if (listViewFavorites != null) {
             listViewFavorites.setVisibility(View.GONE);
