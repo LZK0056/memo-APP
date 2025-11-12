@@ -3,7 +3,10 @@ package com.rjgc.memo;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.util.DisplayMetrics;
+import android.view.Display;
 import android.view.LayoutInflater;
+import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
@@ -15,6 +18,9 @@ import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.GravityCompat;
+import androidx.drawerlayout.widget.DrawerLayout;
+import com.google.android.material.navigation.NavigationView;
 
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.color.MaterialColors;
@@ -36,6 +42,8 @@ public class FavoritesActivity extends AppCompatActivity {
     private ArrayAdapter<Memo> adapter;
     private final List<Memo> favorites = new ArrayList<>();
     private ActivityResultLauncher<Intent> editLauncher;
+    private DrawerLayout drawerLayout;
+    private NavigationView navigationView;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -43,14 +51,28 @@ public class FavoritesActivity extends AppCompatActivity {
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_favorites);
 
+        // 初始化侧边导航栏组件
+        drawerLayout = findViewById(R.id.drawer_layout_fav);
+        navigationView = findViewById(R.id.nav_view_fav);
         listView = findViewById(R.id.listViewFavs);
         tvEmptyFav = findViewById(R.id.tvEmptyFav);
-        View btnBackFav = findViewById(R.id.btnBackFav);
-        if (btnBackFav != null) {
-            btnBackFav.setOnClickListener(v -> finish());
-            // Ensure proper integration with navigation drawer
-            btnBackFav.setContentDescription(getString(R.string.back_button_description));
+        
+        // 初始化菜单按钮
+        View btnMenuFav = findViewById(R.id.btnMenuFav);
+        if (btnMenuFav != null) {
+            btnMenuFav.setOnClickListener(v -> {
+                if (drawerLayout != null) {
+                    drawerLayout.openDrawer(GravityCompat.START);
+                }
+            });
+            btnMenuFav.setContentDescription(getString(R.string.menu_button_description));
         }
+        
+        // 设置侧边栏菜单项点击事件
+        setupNavigationView();
+        
+        // 初始化响应式布局
+        initResponsiveLayout();
 
         android.view.View topBar = findViewById(R.id.topBarFav);
         if (topBar != null) {
@@ -145,6 +167,99 @@ public class FavoritesActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         loadFavorites();
+        
+        // 确保侧边栏菜单选择正确的项
+        if (navigationView != null) {
+            MenuItem item = navigationView.getMenu().findItem(R.id.nav_favorites);
+            if (item != null) {
+                item.setChecked(true);
+            }
+        }
+    }
+    
+    private void setupNavigationView() {
+        if (navigationView != null) {
+            navigationView.setNavigationItemSelectedListener(item -> {
+                if (drawerLayout != null) {
+                    drawerLayout.closeDrawer(GravityCompat.START);
+                }
+                
+                int id = item.getItemId();
+                if (id == R.id.nav_home) {
+                    startActivity(new Intent(this, MainActivity.class));
+                    finish();
+                    return true;
+                } else if (id == R.id.nav_favorites) {
+                    // 已在当前页面，无需操作
+                    return true;
+                } else if (id == R.id.nav_locked) {
+                    startActivity(new Intent(this, LockedMemosActivity.class));
+                    finish();
+                    return true;
+                } else if (id == R.id.nav_recent_deleted) {
+                    startActivity(new Intent(this, RecentDeletedActivity.class));
+                    finish();
+                    return true;
+                } else if (id == R.id.nav_settings) {
+                    startActivity(new Intent(this, SettingsActivity.class));
+                    finish();
+                    return true;
+                }
+                return false;
+            });
+        }
+    }
+    
+    private void initResponsiveLayout() {
+        if (drawerLayout == null) return;
+        
+        // 获取屏幕信息
+        Display display = getWindowManager().getDefaultDisplay();
+        DisplayMetrics outMetrics = new DisplayMetrics();
+        display.getMetrics(outMetrics);
+        float density = getResources().getDisplayMetrics().density;
+        int dpWidth = Math.round(outMetrics.widthPixels / density);
+        
+        // 根据屏幕宽度设置侧边栏宽度
+        int drawerWidth = dpWidth > 600 ? 320 : 240; // 平板设备320dp，手机240dp
+        // 使用LayoutParams设置侧边栏宽度
+        if (drawerLayout != null) {
+            NavigationView navigationView = findViewById(R.id.nav_view_fav);
+            if (navigationView != null) {
+                DrawerLayout.LayoutParams params = (DrawerLayout.LayoutParams) navigationView.getLayoutParams();
+                params.width = (int)(drawerWidth * density);
+                navigationView.setLayoutParams(params);
+            }
+        }
+        
+        // 为平板设备设置抽屉锁定模式
+        if (dpWidth > 600) {
+            drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_UNLOCKED);
+        }
+        
+        // 添加抽屉监听器
+        drawerLayout.addDrawerListener(new DrawerLayout.DrawerListener() {
+            @Override
+            public void onDrawerSlide(View drawerView, float slideOffset) {}
+            
+            @Override
+            public void onDrawerOpened(View drawerView) {}
+            
+            @Override
+            public void onDrawerClosed(View drawerView) {}
+            
+            @Override
+            public void onDrawerStateChanged(int newState) {}
+        });
+    }
+    
+    @Override
+    public void onBackPressed() {
+        if (drawerLayout != null && drawerLayout.isDrawerOpen(GravityCompat.START)) {
+            drawerLayout.closeDrawer(GravityCompat.START);
+        } else {
+            super.onBackPressed();
+        }
     }
 
     private void setupActivityResult() {

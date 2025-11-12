@@ -6,6 +6,7 @@
     <string name="settings">设置</string>
     <string name="all_memos_title">所有备忘录</string>
     <string name="back_button_description">返回</string>
+    <string name="menu_button_description">菜单</string>
     <string name="add_memo">新增备忘录</string>
     <string name="edit_memo">编辑</string>
     <string name="delete_memo">删除</string>
