@@ -82,6 +82,8 @@ public class RecentDeletedActivity extends AppCompatActivity {
                 return insets;
             });
         }
+        
+
 
         adapter = new ArrayAdapter<TrashMemo>(this, 0, trashMemos) {
             @Override
@@ -154,34 +156,58 @@ public class RecentDeletedActivity extends AppCompatActivity {
                 item.setChecked(true);
             }
         }
+        
+
     }
     
     private void setupNavigationView() {
         if (navigationView != null) {
             navigationView.setNavigationItemSelectedListener(item -> {
-                if (drawerLayout != null) {
-                    drawerLayout.closeDrawer(GravityCompat.START);
-                }
+                // 移除自动关闭侧边栏的逻辑
                 
                 int id = item.getItemId();
                 if (id == R.id.nav_home) {
-                    startActivity(new Intent(this, MainActivity.class));
-                    finish();
+                    Intent intent = new Intent(this, MainActivity.class);
+                    intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                    intent.putExtra("keep_drawer_open", true);
+                    startActivity(intent);
+                    overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
                     return true;
                 } else if (id == R.id.nav_favorites) {
-                    startActivity(new Intent(this, FavoritesActivity.class));
-                    finish();
+                    // 先关闭侧边栏，然后跳转
+                    if (drawerLayout != null && drawerLayout.isDrawerOpen(GravityCompat.START)) {
+                        drawerLayout.closeDrawer(GravityCompat.START, true);
+                    }
+                    drawerLayout.postDelayed(() -> {
+                        Intent intent = new Intent(this, FavoritesActivity.class);
+                        startActivity(intent);
+                        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+                    }, 150);
                     return true;
                 } else if (id == R.id.nav_locked) {
-                    startActivity(new Intent(this, LockedMemosActivity.class));
-                    finish();
+                    // 先关闭侧边栏，然后跳转
+                    if (drawerLayout != null && drawerLayout.isDrawerOpen(GravityCompat.START)) {
+                        drawerLayout.closeDrawer(GravityCompat.START, true);
+                    }
+                    drawerLayout.postDelayed(() -> {
+                        Intent intent = new Intent(this, LockedMemosActivity.class);
+                        startActivity(intent);
+                        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+                    }, 150);
                     return true;
                 } else if (id == R.id.nav_recent_deleted) {
                     // 已在当前页面，无需操作
                     return true;
                 } else if (id == R.id.nav_settings) {
-                    startActivity(new Intent(this, SettingsActivity.class));
-                    finish();
+                    // 先关闭侧边栏，然后跳转
+                    if (drawerLayout != null && drawerLayout.isDrawerOpen(GravityCompat.START)) {
+                        drawerLayout.closeDrawer(GravityCompat.START, true);
+                    }
+                    drawerLayout.postDelayed(() -> {
+                        Intent intent = new Intent(this, SettingsActivity.class);
+                        startActivity(intent);
+                        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+                    }, 150);
                     return true;
                 }
                 return false;
@@ -219,13 +245,28 @@ public class RecentDeletedActivity extends AppCompatActivity {
         // 添加抽屉监听器
         drawerLayout.addDrawerListener(new DrawerLayout.DrawerListener() {
             @Override
-            public void onDrawerSlide(View drawerView, float slideOffset) {}
+            public void onDrawerSlide(View drawerView, float slideOffset) {
+                // 添加滑动动画效果
+                View mainContent = findViewById(R.id.topBarRecent);
+                if (mainContent != null) {
+                    float slideX = drawerView.getWidth() * slideOffset;
+                    mainContent.setTranslationX(slideX);
+                }
+            }
             
             @Override
-            public void onDrawerOpened(View drawerView) {}
+            public void onDrawerOpened(View drawerView) {
+                // 侧边栏打开时的回调
+            }
             
             @Override
-            public void onDrawerClosed(View drawerView) {}
+            public void onDrawerClosed(View drawerView) {
+                // 侧边栏关闭时的回调，重置主内容区域位置
+                View mainContent = findViewById(R.id.topBarRecent);
+                if (mainContent != null) {
+                    mainContent.setTranslationX(0);
+                }
+            }
             
             @Override
             public void onDrawerStateChanged(int newState) {}
@@ -234,8 +275,9 @@ public class RecentDeletedActivity extends AppCompatActivity {
     
     @Override
     public void onBackPressed() {
+        // 处理返回按钮事件，优先关闭侧边栏
         if (drawerLayout != null && drawerLayout.isDrawerOpen(GravityCompat.START)) {
-            drawerLayout.closeDrawer(GravityCompat.START);
+            drawerLayout.closeDrawer(GravityCompat.START, true);
         } else {
             super.onBackPressed();
         }

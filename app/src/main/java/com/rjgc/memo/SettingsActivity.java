@@ -64,6 +64,7 @@ public class SettingsActivity extends AppCompatActivity {
             back.setOnClickListener(v -> {
                 // 支持侧边导航栏集成的返回操作
                 finish();
+                overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
             });
         }
 

@@ -10,6 +10,8 @@ import android.view.Menu;
 import android.view.MenuItem;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.view.Display;
+import android.util.DisplayMetrics;
 import android.widget.ArrayAdapter;
 import android.widget.EditText;
 import android.widget.ListView;
@@ -23,6 +25,7 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AlertDialog;
 import androidx.core.graphics.Insets;
+import androidx.core.view.GravityCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
@@ -129,15 +132,17 @@ public class MainActivity extends AppCompatActivity {
         loadMemos();
 
         fabAdd.setOnClickListener(v -> launchCreate());
+        
+
 
         // 侧边栏切换按钮点击事件
         if (btnDrawerToggle != null) {
             btnDrawerToggle.setOnClickListener(v -> {
                 if (drawerLayout != null && navigationView != null) {
-                    if (drawerLayout.isDrawerOpen(navigationView)) {
-                        drawerLayout.closeDrawer(navigationView);
+                    if (drawerLayout.isDrawerOpen(GravityCompat.START)) {
+                        drawerLayout.closeDrawer(GravityCompat.START, true);
                     } else {
-                        drawerLayout.openDrawer(navigationView);
+                        drawerLayout.openDrawer(GravityCompat.START, true);
                     }
                 }
             });
@@ -146,48 +151,45 @@ public class MainActivity extends AppCompatActivity {
         // 侧边导航栏菜单项点击事件
         if (navigationView != null) {
             navigationView.setNavigationItemSelectedListener(item -> {
-                int id = item.getItemId();
+                // 先关闭侧边栏，然后执行页面跳转
+                if (drawerLayout != null && drawerLayout.isDrawerOpen(GravityCompat.START)) {
+                    drawerLayout.closeDrawer(GravityCompat.START, true);
+                }
                 
+                int id = item.getItemId();
                 if (id == R.id.nav_home) {
                     // 已在首页，无需操作
                     refreshVisible();
-                    if (drawerLayout != null) {
-                        drawerLayout.closeDrawer(navigationView);
-                    }
                     return true;
                 } else if (id == R.id.nav_favorites) {
-                    // 跳转到收藏页面
-                    Intent intent = new Intent(this, FavoritesActivity.class);
-                    startActivity(intent);
-                    if (drawerLayout != null) {
-                        drawerLayout.closeDrawer(navigationView);
-                    }
+                    // 延迟一小段时间，确保侧边栏关闭动画完成后再跳转
+                    drawerLayout.postDelayed(() -> {
+                        Intent intent = new Intent(this, FavoritesActivity.class);
+                        startActivity(intent);
+                        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+                    }, 150);
                     return true;
                 } else if (id == R.id.nav_locked) {
-                    Intent intent = new Intent(this, LockedMemosActivity.class);
-                    startActivity(intent);
-                    if (drawerLayout != null) {
-                        drawerLayout.closeDrawer(navigationView);
-                    }
+                    drawerLayout.postDelayed(() -> {
+                        Intent intent = new Intent(this, LockedMemosActivity.class);
+                        startActivity(intent);
+                        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+                    }, 150);
                     return true;
                 } else if (id == R.id.nav_recent_deleted) {
-                    Intent intent = new Intent(this, RecentDeletedActivity.class);
-                    startActivity(intent);
-                    if (drawerLayout != null) {
-                        drawerLayout.closeDrawer(navigationView);
-                    }
+                    drawerLayout.postDelayed(() -> {
+                        Intent intent = new Intent(this, RecentDeletedActivity.class);
+                        startActivity(intent);
+                        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+                    }, 150);
                     return true;
                 } else if (id == R.id.nav_settings) {
-                    Intent intent = new Intent(this, SettingsActivity.class);
-                    startActivity(intent);
-                    if (drawerLayout != null) {
-                        drawerLayout.closeDrawer(navigationView);
-                    }
+                    drawerLayout.postDelayed(() -> {
+                        Intent intent = new Intent(this, SettingsActivity.class);
+                        startActivity(intent);
+                        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+                    }, 150);
                     return true;
-                }
-                
-                if (drawerLayout != null) {
-                    drawerLayout.closeDrawer(navigationView);
                 }
                 return false;
             });
@@ -244,57 +246,68 @@ public class MainActivity extends AppCompatActivity {
     
     // 初始化响应式布局
     private void initResponsiveLayout() {
-        // 获取屏幕尺寸
-        int screenWidth = getResources().getDisplayMetrics().widthPixels;
+        if (drawerLayout == null) return;
+        
+        // 获取屏幕信息
+        Display display = getWindowManager().getDefaultDisplay();
+        DisplayMetrics outMetrics = new DisplayMetrics();
+        display.getMetrics(outMetrics);
         float density = getResources().getDisplayMetrics().density;
-        int screenWidthDp = (int) (screenWidth / density);
+        int dpWidth = Math.round(outMetrics.widthPixels / density);
         
-        // 对于平板设备（宽度大于600dp），调整侧边栏行为
-        boolean isTablet = getResources().getBoolean(R.bool.is_tablet);
-        
-        if (drawerLayout != null && navigationView != null) {
-            // 根据屏幕宽度调整侧边栏宽度
-            android.view.ViewGroup.LayoutParams params = navigationView.getLayoutParams();
-            if (params != null) {
-                // 在小屏幕上使用较小的侧边栏宽度，大屏幕上使用较大宽度
-                if (screenWidthDp < 400) {
-                    params.width = (int) (240 * density);
-                } else if (screenWidthDp > 800) {
-                    params.width = (int) (320 * density);
-                }
-                // 应用宽度设置
+        // 根据屏幕宽度设置侧边栏宽度
+        int drawerWidth = dpWidth > 600 ? 320 : 240; // 平板设备320dp，手机240dp
+        // 使用LayoutParams设置侧边栏宽度
+        if (drawerLayout != null) {
+            NavigationView navigationView = findViewById(R.id.navView);
+            if (navigationView != null) {
+                DrawerLayout.LayoutParams params = (DrawerLayout.LayoutParams) navigationView.getLayoutParams();
+                params.width = (int)(drawerWidth * density);
                 navigationView.setLayoutParams(params);
             }
-            
-            // 在平板上可以设置不同的侧边栏行为
-            if (isTablet) {
-                // 可以根据需要实现更多平板特定的响应式行为
-                // 例如：在横屏模式下默认打开侧边栏等
-                drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_UNLOCKED);
+        }
+        
+        // 为平板设备设置抽屉锁定模式
+        if (dpWidth > 600) {
+            drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_UNLOCKED);
+        }
+        
+        // 添加抽屉监听器
+        drawerLayout.addDrawerListener(new DrawerLayout.DrawerListener() {
+            @Override
+            public void onDrawerSlide(View drawerView, float slideOffset) {
+                // 添加滑动动画效果
+                View mainContent = findViewById(R.id.toolbar);
+                if (mainContent != null) {
+                    float slideX = drawerView.getWidth() * slideOffset;
+                    mainContent.setTranslationX(slideX);
+                }
             }
             
-            // 确保侧边栏内容在各种屏幕尺寸下都能正确显示
-            drawerLayout.addDrawerListener(new DrawerLayout.SimpleDrawerListener() {
-                @Override
-                public void onDrawerOpened(View drawerView) {
-                    super.onDrawerOpened(drawerView);
-                    // 可以在这里添加侧边栏打开时的响应式调整
+            @Override
+            public void onDrawerOpened(View drawerView) {
+                // 侧边栏打开时的回调
+            }
+            
+            @Override
+            public void onDrawerClosed(View drawerView) {
+                // 侧边栏关闭时的回调，重置主内容区域位置
+                View mainContent = findViewById(R.id.toolbar);
+                if (mainContent != null) {
+                    mainContent.setTranslationX(0);
                 }
-                
-                @Override
-                public void onDrawerClosed(View drawerView) {
-                    super.onDrawerClosed(drawerView);
-                    // 可以在这里添加侧边栏关闭时的响应式调整
-                }
-            });
-        }
+            }
+            
+            @Override
+            public void onDrawerStateChanged(int newState) {}
+        });
     }
     
     @Override
     public void onBackPressed() {
         // 处理返回按钮事件，优先关闭侧边栏
-        if (drawerLayout != null && navigationView != null && drawerLayout.isDrawerOpen(navigationView)) {
-            drawerLayout.closeDrawer(navigationView);
+        if (drawerLayout != null && drawerLayout.isDrawerOpen(GravityCompat.START)) {
+            drawerLayout.closeDrawer(GravityCompat.START, true);
         } else {
             super.onBackPressed();
         }
