@@ -9,12 +9,17 @@ import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.widget.ArrayAdapter;
+import android.widget.EditText;
 import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.appcompat.widget.Toolbar;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -44,11 +49,14 @@ public class LockedMemosActivity extends AppCompatActivity {
 
     private ListView listView;
     private TextView tvEmpty;
+    private EditText etSearch;
     private ArrayAdapter<Memo> adapter;
-    private final List<Memo> lockedMemos = new ArrayList<>();
+    private final List<Memo> allLockedMemos = new ArrayList<>();
+    private final List<Memo> visibleLockedMemos = new ArrayList<>();
     private ActivityResultLauncher<Intent> editLauncher;
     private DrawerLayout drawerLayout;
     private NavigationView navigationView;
+    private Toolbar toolbar;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -61,6 +69,21 @@ public class LockedMemosActivity extends AppCompatActivity {
         navigationView = findViewById(R.id.nav_view_locked);
         listView = findViewById(R.id.listViewLocked);
         tvEmpty = findViewById(R.id.tvEmptyLocked);
+        etSearch = findViewById(R.id.etSearch);
+        toolbar = findViewById(R.id.toolbar);
+        
+        // 设置返回按钮处理
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                // 处理返回按钮事件，优先关闭侧边栏
+                if (drawerLayout != null && drawerLayout.isDrawerOpen(GravityCompat.START)) {
+                    drawerLayout.closeDrawer(GravityCompat.START, true);
+                } else {
+                    finish();
+                }
+            }
+        });
         
         // 初始化菜单按钮
         View btnMenuLocked = findViewById(R.id.btnMenuLocked);
@@ -79,18 +102,16 @@ public class LockedMemosActivity extends AppCompatActivity {
         // 初始化响应式布局
         initResponsiveLayout();
 
-        View topBar = findViewById(R.id.topBarLocked);
-        if (topBar != null) {
-            ViewCompat.setOnApplyWindowInsetsListener(topBar, (view, insets) -> {
+        View root = findViewById(R.id.main);
+        if (root != null) {
+            ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
                 Insets sb = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-                view.setPadding(view.getPaddingLeft(), sb.top, view.getPaddingRight(), view.getPaddingBottom());
+                view.setPadding(sb.left, sb.top, sb.right, 0);
                 return insets;
             });
         }
         
-
-
-        adapter = new ArrayAdapter<Memo>(this, 0, lockedMemos) {
+        adapter = new ArrayAdapter<Memo>(this, 0, visibleLockedMemos) {
             @Override
             public View getView(int position, View convertView, ViewGroup parent) {
                 View view = convertView;
@@ -149,7 +170,7 @@ public class LockedMemosActivity extends AppCompatActivity {
         listView.setAdapter(adapter);
 
         listView.setOnItemClickListener((p, v, pos, id) -> {
-            Memo target = lockedMemos.get(pos);
+            Memo target = visibleLockedMemos.get(pos);
             promptEnterPassword(String.valueOf(target.createdAt), () -> launchEditWithSession(target, pos, true));
         });
         listView.setOnItemLongClickListener((parent, view, position, id) -> {
@@ -158,6 +179,20 @@ public class LockedMemosActivity extends AppCompatActivity {
         });
 
         setupActivityResult();
+        
+        // 添加搜索监听
+        etSearch.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                refreshVisible();
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) { }
+        });
     }
 
     @Override
@@ -263,7 +298,7 @@ public class LockedMemosActivity extends AppCompatActivity {
             @Override
             public void onDrawerSlide(View drawerView, float slideOffset) {
                 // 添加滑动动画效果
-                View mainContent = findViewById(R.id.topBarLocked);
+                View mainContent = findViewById(R.id.toolbar);
                 if (mainContent != null) {
                     float slideX = drawerView.getWidth() * slideOffset;
                     mainContent.setTranslationX(slideX);
@@ -278,27 +313,16 @@ public class LockedMemosActivity extends AppCompatActivity {
             @Override
             public void onDrawerClosed(View drawerView) {
                 // 侧边栏关闭时的回调，重置主内容区域位置
-                View mainContent = findViewById(R.id.topBarLocked);
+                View mainContent = findViewById(R.id.toolbar);
                 if (mainContent != null) {
                     mainContent.setTranslationX(0);
                 }
             }
             
             @Override
-            public void onDrawerStateChanged(int newState) {}
-        });
+            public void onDrawerStateChanged(int newState) {}});
     }
     
-    @Override
-    public void onBackPressed() {
-        // 处理返回按钮事件，优先关闭侧边栏
-        if (drawerLayout != null && drawerLayout.isDrawerOpen(GravityCompat.START)) {
-            drawerLayout.closeDrawer(GravityCompat.START, true);
-        } else {
-            super.onBackPressed();
-        }
-    }
-
     private void setupActivityResult() {
         editLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), (ActivityResult result) -> {
             if (result.getResultCode() == RESULT_OK) {
@@ -323,30 +347,46 @@ public class LockedMemosActivity extends AppCompatActivity {
         String json = sp.getString(KEY_MEMOS_JSON, "[]");
         try {
             JSONArray array = new JSONArray(json);
-            lockedMemos.clear();
+            allLockedMemos.clear();
             for (int i = 0; i < array.length(); i++) {
                 Object elt = array.get(i);
                 if (elt instanceof JSONObject) {
                     Memo memo = Memo.fromJson((JSONObject) elt);
                     if (isLocked(memo)) {
-                        lockedMemos.add(memo);
+                        allLockedMemos.add(memo);
                     }
                 }
             }
             sortMemos(sp);
-            updateEmptyState();
-            adapter.notifyDataSetChanged();
+            refreshVisible();
         } catch (JSONException e) {
-            lockedMemos.clear();
-            updateEmptyState();
-            adapter.notifyDataSetChanged();
+            allLockedMemos.clear();
+            refreshVisible();
         }
+    }
+    
+    private void refreshVisible() {
+        String q = etSearch.getText() != null ? etSearch.getText().toString().trim().toLowerCase() : "";
+        visibleLockedMemos.clear();
+        for (Memo m : allLockedMemos) {
+            boolean match = q.isEmpty();
+            if (!match) {
+                String title = m.title != null ? m.title.toLowerCase() : "";
+                String body = m.text != null ? m.text.toLowerCase() : "";
+                match = title.contains(q) || body.contains(q);
+            }
+            if (match) {
+                visibleLockedMemos.add(m);
+            }
+        }
+        updateEmptyState();
+        adapter.notifyDataSetChanged();
     }
 
     private void sortMemos(SharedPreferences sp) {
         String sortMode = sp.getString("sort_mode", SettingsActivity.SORT_BY_UPDATED);
         boolean sortByCreated = SettingsActivity.SORT_BY_CREATED.equals(sortMode);
-        lockedMemos.sort((a, b) -> {
+        allLockedMemos.sort((a, b) -> {
             if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
             long ta = sortByCreated ? a.createdAt : (a.updatedAt > 0 ? a.updatedAt : a.createdAt);
             long tb = sortByCreated ? b.createdAt : (b.updatedAt > 0 ? b.updatedAt : b.createdAt);
@@ -356,14 +396,14 @@ public class LockedMemosActivity extends AppCompatActivity {
 
     private void updateEmptyState() {
         if (tvEmpty != null) {
-            boolean empty = lockedMemos.isEmpty();
+            boolean empty = visibleLockedMemos.isEmpty();
             tvEmpty.setVisibility(empty ? View.VISIBLE : View.GONE);
             listView.setVisibility(empty ? View.GONE : View.VISIBLE);
         }
     }
 
     private void showItemOptions(int position) {
-        Memo item = lockedMemos.get(position);
+        Memo item = visibleLockedMemos.get(position);
         String[] actions = new String[]{
                 getString(R.string.menu_edit),
                 getString(R.string.action_unlock),

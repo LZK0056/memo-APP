@@ -8,12 +8,17 @@ import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.widget.ArrayAdapter;
+import android.widget.EditText;
 import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.appcompat.widget.Toolbar;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
@@ -39,11 +44,14 @@ public class RecentDeletedActivity extends AppCompatActivity {
 
     private ListView listView;
     private TextView tvEmpty;
+    private EditText etSearch;
     private ArrayAdapter<TrashMemo> adapter;
-    private final List<TrashMemo> trashMemos = new ArrayList<>();
+    private final List<TrashMemo> allTrashMemos = new ArrayList<>();
+    private final List<TrashMemo> visibleTrashMemos = new ArrayList<>();
     private final SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault());
     private DrawerLayout drawerLayout;
     private NavigationView navigationView;
+    private Toolbar toolbar;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -56,6 +64,21 @@ public class RecentDeletedActivity extends AppCompatActivity {
         navigationView = findViewById(R.id.nav_view_recent);
         listView = findViewById(R.id.listViewRecent);
         tvEmpty = findViewById(R.id.tvEmptyRecent);
+        etSearch = findViewById(R.id.etSearch);
+        toolbar = findViewById(R.id.toolbar);
+        
+        // 设置返回按钮处理
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                // 处理返回按钮事件，优先关闭侧边栏
+                if (drawerLayout != null && drawerLayout.isDrawerOpen(GravityCompat.START)) {
+                    drawerLayout.closeDrawer(GravityCompat.START, true);
+                } else {
+                    finish();
+                }
+            }
+        });
         
         // 初始化菜单按钮
         View btnMenuRecent = findViewById(R.id.btnMenuRecent);
@@ -74,18 +97,16 @@ public class RecentDeletedActivity extends AppCompatActivity {
         // 初始化响应式布局
         initResponsiveLayout();
 
-        View topBar = findViewById(R.id.topBarRecent);
-        if (topBar != null) {
-            ViewCompat.setOnApplyWindowInsetsListener(topBar, (view, insets) -> {
+        View root = findViewById(R.id.main);
+        if (root != null) {
+            ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
                 Insets sb = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-                view.setPadding(view.getPaddingLeft(), sb.top, view.getPaddingRight(), view.getPaddingBottom());
+                view.setPadding(sb.left, sb.top, sb.right, 0);
                 return insets;
             });
         }
         
-
-
-        adapter = new ArrayAdapter<TrashMemo>(this, 0, trashMemos) {
+        adapter = new ArrayAdapter<TrashMemo>(this, 0, visibleTrashMemos) {
             @Override
             public View getView(int position, View convertView, ViewGroup parent) {
                 View view = convertView;
@@ -141,6 +162,20 @@ public class RecentDeletedActivity extends AppCompatActivity {
         listView.setOnItemLongClickListener((parent, view, position, id) -> {
             showActions(position);
             return true;
+        });
+        
+        // 添加搜索监听
+        etSearch.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                refreshVisible();
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) { }
         });
     }
 
@@ -247,7 +282,7 @@ public class RecentDeletedActivity extends AppCompatActivity {
             @Override
             public void onDrawerSlide(View drawerView, float slideOffset) {
                 // 添加滑动动画效果
-                View mainContent = findViewById(R.id.topBarRecent);
+                View mainContent = findViewById(R.id.toolbar);
                 if (mainContent != null) {
                     float slideX = drawerView.getWidth() * slideOffset;
                     mainContent.setTranslationX(slideX);
@@ -262,53 +297,59 @@ public class RecentDeletedActivity extends AppCompatActivity {
             @Override
             public void onDrawerClosed(View drawerView) {
                 // 侧边栏关闭时的回调，重置主内容区域位置
-                View mainContent = findViewById(R.id.topBarRecent);
+                View mainContent = findViewById(R.id.toolbar);
                 if (mainContent != null) {
                     mainContent.setTranslationX(0);
                 }
             }
             
             @Override
-            public void onDrawerStateChanged(int newState) {}
-        });
+            public void onDrawerStateChanged(int newState) {}});
     }
     
-    @Override
-    public void onBackPressed() {
-        // 处理返回按钮事件，优先关闭侧边栏
-        if (drawerLayout != null && drawerLayout.isDrawerOpen(GravityCompat.START)) {
-            drawerLayout.closeDrawer(GravityCompat.START, true);
-        } else {
-            super.onBackPressed();
-        }
-    }
-
     private void loadTrash() {
         TrashManager.purgeOld(this);
         JSONArray array = TrashManager.getTrashArray(this);
-        trashMemos.clear();
+        allTrashMemos.clear();
         for (int i = 0; i < array.length(); i++) {
             Object elt = array.opt(i);
             if (elt instanceof JSONObject) {
                 TrashMemo memo = TrashMemo.fromJson(this, (JSONObject) elt);
                 if (memo != null) {
-                    trashMemos.add(memo);
+                    allTrashMemos.add(memo);
                 }
             }
         }
-        trashMemos.sort((a, b) -> Long.compare(b.deletedAt, a.deletedAt));
+        allTrashMemos.sort((a, b) -> Long.compare(b.deletedAt, a.deletedAt));
+        refreshVisible();
+    }
+    
+    private void refreshVisible() {
+        String q = etSearch.getText() != null ? etSearch.getText().toString().trim().toLowerCase() : "";
+        visibleTrashMemos.clear();
+        for (TrashMemo m : allTrashMemos) {
+            boolean match = q.isEmpty();
+            if (!match) {
+                String title = m.title != null ? m.title.toLowerCase() : "";
+                String summary = m.summary != null ? m.summary.toLowerCase() : "";
+                match = title.contains(q) || summary.contains(q);
+            }
+            if (match) {
+                visibleTrashMemos.add(m);
+            }
+        }
         updateEmptyState();
         adapter.notifyDataSetChanged();
     }
 
     private void updateEmptyState() {
-        boolean empty = trashMemos.isEmpty();
+        boolean empty = visibleTrashMemos.isEmpty();
         tvEmpty.setVisibility(empty ? View.VISIBLE : View.GONE);
         listView.setVisibility(empty ? View.GONE : View.VISIBLE);
     }
 
     private void showActions(int position) {
-        TrashMemo memo = trashMemos.get(position);
+        TrashMemo memo = visibleTrashMemos.get(position);
         String[] actions = new String[]{
                 getString(R.string.recent_deleted_restore),
                 getString(R.string.recent_deleted_delete_forever)

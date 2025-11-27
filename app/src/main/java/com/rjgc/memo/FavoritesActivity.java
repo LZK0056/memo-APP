@@ -9,15 +9,20 @@ import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.widget.ArrayAdapter;
+import android.widget.EditText;
 import android.widget.ListView;
 import android.widget.TextView;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.Toolbar;
 import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 import com.google.android.material.navigation.NavigationView;
@@ -39,11 +44,14 @@ public class FavoritesActivity extends AppCompatActivity {
 
     private ListView listView;
     private TextView tvEmptyFav;
+    private EditText etSearch;
     private ArrayAdapter<Memo> adapter;
-    private final List<Memo> favorites = new ArrayList<>();
+    private final List<Memo> allFavorites = new ArrayList<>();
+    private final List<Memo> visibleFavorites = new ArrayList<>();
     private ActivityResultLauncher<Intent> editLauncher;
     private DrawerLayout drawerLayout;
     private NavigationView navigationView;
+    private Toolbar toolbar;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -56,6 +64,21 @@ public class FavoritesActivity extends AppCompatActivity {
         navigationView = findViewById(R.id.nav_view_fav);
         listView = findViewById(R.id.listViewFavs);
         tvEmptyFav = findViewById(R.id.tvEmptyFav);
+        etSearch = findViewById(R.id.etSearch);
+        toolbar = findViewById(R.id.toolbar);
+        
+        // 设置返回按钮处理
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                // 处理返回按钮事件，优先关闭侧边栏
+                if (drawerLayout != null && drawerLayout.isDrawerOpen(GravityCompat.START)) {
+                    drawerLayout.closeDrawer(GravityCompat.START, true);
+                } else {
+                    finish();
+                }
+            }
+        });
         
         // 初始化菜单按钮
         View btnMenuFav = findViewById(R.id.btnMenuFav);
@@ -74,18 +97,16 @@ public class FavoritesActivity extends AppCompatActivity {
         // 初始化响应式布局
         initResponsiveLayout();
 
-        android.view.View topBar = findViewById(R.id.topBarFav);
-        if (topBar != null) {
-            androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(topBar, (v, insets) -> {
+        View root = findViewById(R.id.main);
+        if (root != null) {
+            androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
                 androidx.core.graphics.Insets sb = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars());
-                v.setPadding(v.getPaddingLeft(), sb.top, v.getPaddingRight(), v.getPaddingBottom());
+                v.setPadding(sb.left, sb.top, sb.right, 0);
                 return insets;
             });
         }
         
-
-
-        adapter = new ArrayAdapter<Memo>(this, 0, favorites) {
+        adapter = new ArrayAdapter<Memo>(this, 0, visibleFavorites) {
             @Override
             public View getView(int position, View convertView, ViewGroup parent) {
                 View view = convertView;
@@ -150,7 +171,7 @@ public class FavoritesActivity extends AppCompatActivity {
         listView.setAdapter(adapter);
 
         listView.setOnItemClickListener((p, v, pos, id) -> {
-            Memo target = favorites.get(pos);
+            Memo target = visibleFavorites.get(pos);
             if (isLocked(target)) {
                 promptEnterPassword(String.valueOf(target.createdAt), () -> launchEditWithSession(target, pos, true));
             } else {
@@ -163,6 +184,20 @@ public class FavoritesActivity extends AppCompatActivity {
         });
 
         setupActivityResult();
+        
+        // 添加搜索监听
+        etSearch.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                refreshVisible();
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) { }
+        });
     }
 
     @Override
@@ -273,7 +308,7 @@ public class FavoritesActivity extends AppCompatActivity {
             @Override
             public void onDrawerSlide(View drawerView, float slideOffset) {
                 // 添加滑动动画效果
-                View mainContent = findViewById(R.id.topBarFav);
+                View mainContent = findViewById(R.id.toolbar);
                 if (mainContent != null) {
                     float slideX = drawerView.getWidth() * slideOffset;
                     mainContent.setTranslationX(slideX);
@@ -288,27 +323,16 @@ public class FavoritesActivity extends AppCompatActivity {
             @Override
             public void onDrawerClosed(View drawerView) {
                 // 侧边栏关闭时的回调，重置主内容区域位置
-                View mainContent = findViewById(R.id.topBarFav);
+                View mainContent = findViewById(R.id.toolbar);
                 if (mainContent != null) {
                     mainContent.setTranslationX(0);
                 }
             }
             
             @Override
-            public void onDrawerStateChanged(int newState) {}
-        });
+            public void onDrawerStateChanged(int newState) {}});
     }
     
-    @Override
-    public void onBackPressed() {
-        // 处理返回按钮事件，优先关闭侧边栏
-        if (drawerLayout != null && drawerLayout.isDrawerOpen(GravityCompat.START)) {
-            drawerLayout.closeDrawer(GravityCompat.START, true);
-        } else {
-            super.onBackPressed();
-        }
-    }
-
     private void setupActivityResult() {
         editLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), (ActivityResult result) -> {
             if (result.getResultCode() == RESULT_OK && result.getData() != null) {
@@ -319,7 +343,7 @@ public class FavoritesActivity extends AppCompatActivity {
     }
 
     private void launchEdit(int position) {
-        Memo target = favorites.get(position);
+        Memo target = visibleFavorites.get(position);
         // 检查是否加密，需要先验证密码
         if (isLocked(target)) {
             promptEnterPassword(String.valueOf(target.createdAt), () -> launchEditWithSession(target, position, true));
@@ -344,30 +368,46 @@ public class FavoritesActivity extends AppCompatActivity {
         String json = sp.getString(KEY_MEMOS_JSON, "[]");
         try {
             JSONArray array = new JSONArray(json);
-            favorites.clear();
+            allFavorites.clear();
             for (int i = 0; i < array.length(); i++) {
                 Object elt = array.get(i);
                 if (elt instanceof JSONObject) {
                     Memo m = Memo.fromJson((JSONObject) elt);
-                    if (m.favorite) favorites.add(m);
+                    if (m.favorite) allFavorites.add(m);
                 }
             }
             // 排序：置顶优先，然后按时间排序
             String sortMode = getSortMode(sp);
             boolean sortByCreated = "created".equals(sortMode);
-            favorites.sort((a, b) -> {
+            allFavorites.sort((a, b) -> {
                 if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
                 long ta = sortByCreated ? a.createdAt : (a.updatedAt > 0 ? a.updatedAt : a.createdAt);
                 long tb = sortByCreated ? b.createdAt : (b.updatedAt > 0 ? b.updatedAt : b.createdAt);
                 return Long.compare(tb, ta);
             });
-            updateEmptyState();
-            adapter.notifyDataSetChanged();
+            refreshVisible();
         } catch (JSONException e) {
-            favorites.clear();
-            updateEmptyState();
-            adapter.notifyDataSetChanged();
+            allFavorites.clear();
+            refreshVisible();
         }
+    }
+    
+    private void refreshVisible() {
+        String q = etSearch.getText() != null ? etSearch.getText().toString().trim().toLowerCase() : "";
+        visibleFavorites.clear();
+        for (Memo m : allFavorites) {
+            boolean match = q.isEmpty();
+            if (!match) {
+                String title = m.title != null ? m.title.toLowerCase() : "";
+                String body = m.text != null ? m.text.toLowerCase() : "";
+                match = title.contains(q) || body.contains(q);
+            }
+            if (match) {
+                visibleFavorites.add(m);
+            }
+        }
+        updateEmptyState();
+        adapter.notifyDataSetChanged();
     }
 
     private String getSortMode(SharedPreferences sp) {
@@ -376,7 +416,7 @@ public class FavoritesActivity extends AppCompatActivity {
 
     private void updateEmptyState() {
         if (tvEmptyFav != null) {
-            boolean isEmpty = favorites.isEmpty();
+            boolean isEmpty = visibleFavorites.isEmpty();
             tvEmptyFav.setVisibility(isEmpty ? View.VISIBLE : View.GONE);
             listView.setVisibility(isEmpty ? View.GONE : View.VISIBLE);
         }
@@ -408,7 +448,7 @@ public class FavoritesActivity extends AppCompatActivity {
     }
 
     private void showItemMenuFavorite(int position) {
-        Memo item = favorites.get(position);
+        Memo item = visibleFavorites.get(position);
         String[] actions = item.pinned
                 ? new String[]{ getString(R.string.menu_edit), getString(R.string.unpin), item.favorite ? getString(R.string.menu_unfavorite) : getString(R.string.menu_favorite), getString(R.string.menu_delete) }
                 : new String[]{ getString(R.string.menu_edit), getString(R.string.pin), item.favorite ? getString(R.string.menu_unfavorite) : getString(R.string.menu_favorite), getString(R.string.menu_delete) };
