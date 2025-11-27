@@ -177,6 +177,19 @@ public class RecentDeletedActivity extends AppCompatActivity {
             @Override
             public void afterTextChanged(Editable s) { }
         });
+        
+        // 确保搜索框不会自动获得焦点
+        etSearch.clearFocus();
+        
+        // 隐藏软键盘
+        hideKeyboard();
+    }
+    
+    private void hideKeyboard() {
+        android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+        if (imm != null) {
+            imm.hideSoftInputFromWindow(getWindow().getDecorView().getWindowToken(), 0);
+        }
     }
 
     @Override
@@ -192,7 +205,12 @@ public class RecentDeletedActivity extends AppCompatActivity {
             }
         }
         
-
+        // 确保搜索框不会自动获得焦点，键盘不会默认打开
+        etSearch.clearFocus();
+        // 将焦点设置到ListView上，避免焦点落在搜索框上
+        listView.requestFocus();
+        // 隐藏软键盘
+        hideKeyboard();
     }
     
     private void setupNavigationView() {
