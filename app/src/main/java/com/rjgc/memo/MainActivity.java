@@ -187,7 +187,7 @@ public class MainActivity extends AppCompatActivity {
                     drawerLayout.postDelayed(() -> {
                         Intent intent = new Intent(this, SettingsActivity.class);
                         startActivity(intent);
-                        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+                        overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left);
                     }, 150);
                     return true;
                 }

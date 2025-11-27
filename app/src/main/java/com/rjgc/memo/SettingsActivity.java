@@ -64,9 +64,18 @@ public class SettingsActivity extends AppCompatActivity {
             back.setOnClickListener(v -> {
                 // 支持侧边导航栏集成的返回操作
                 finish();
-                overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+                overridePendingTransition(R.anim.slide_in_left, R.anim.slide_out_right);
             });
         }
+        
+        // 处理系统返回按钮的动画效果
+        getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                finish();
+                overridePendingTransition(R.anim.slide_in_left, R.anim.slide_out_right);
+            }
+        });
 
         // 初始化所有使用记录
         TextView btnClearAllData = findViewById(R.id.btnClearAllData);
